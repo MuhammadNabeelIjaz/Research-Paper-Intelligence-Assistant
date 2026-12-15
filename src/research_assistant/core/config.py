@@ -22,6 +22,8 @@ class Settings:
     db_path: Path
     pdf_storage_dir: Path
     max_pdf_size_mb: int
+    chunk_size: int = 1000
+    chunk_overlap: int = 150
 
     @property
     def max_pdf_size_bytes(self) -> int:
@@ -60,6 +62,26 @@ def get_settings(env_file: Path | str | None = None) -> Settings:
         valid = ", ".join(sorted(VALID_LOG_LEVELS))
         raise ValueError(f"Invalid LOG_LEVEL '{log_level}'. Must be one of: {valid}.")
 
+    raw_chunk_size = os.getenv("CHUNK_SIZE", "1000").strip()
+    try:
+        chunk_size = int(raw_chunk_size)
+    except ValueError as exc:
+        raise ValueError(f"Invalid CHUNK_SIZE '{raw_chunk_size}'. Must be a positive integer.") from exc
+    if chunk_size <= 0:
+        raise ValueError(f"Invalid CHUNK_SIZE '{chunk_size}'. Must be greater than 0.")
+
+    raw_chunk_overlap = os.getenv("CHUNK_OVERLAP", "150").strip()
+    try:
+        chunk_overlap = int(raw_chunk_overlap)
+    except ValueError as exc:
+        raise ValueError(
+            f"Invalid CHUNK_OVERLAP '{raw_chunk_overlap}'. Must be a non-negative integer."
+        ) from exc
+    if chunk_overlap < 0 or chunk_overlap >= chunk_size:
+        raise ValueError(
+            f"Invalid CHUNK_OVERLAP '{chunk_overlap}'. Must be >= 0 and < CHUNK_SIZE ({chunk_size})."
+        )
+
     return Settings(
         app_name=app_name,
         app_env=app_env,
@@ -68,4 +90,6 @@ def get_settings(env_file: Path | str | None = None) -> Settings:
         db_path=db_path,
         pdf_storage_dir=pdf_storage_dir,
         max_pdf_size_mb=max_pdf_size_mb,
+        chunk_size=chunk_size,
+        chunk_overlap=chunk_overlap,
     )

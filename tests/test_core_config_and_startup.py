@@ -25,6 +25,8 @@ def test_default_settings(clean_env: None, tmp_path: Path) -> None:
     assert settings.pdf_storage_dir == Path("data/pdfs")
     assert settings.max_pdf_size_mb == 50
     assert settings.max_pdf_size_bytes == 50 * 1024 * 1024
+    assert settings.chunk_size == 1000
+    assert settings.chunk_overlap == 150
 
 
 def test_settings_from_env(clean_env: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -36,6 +38,8 @@ def test_settings_from_env(clean_env: None, monkeypatch: pytest.MonkeyPatch, tmp
     monkeypatch.setenv("DB_PATH", str(tmp_path / "custom.db"))
     monkeypatch.setenv("PDF_STORAGE_DIR", str(tmp_path / "pdfs"))
     monkeypatch.setenv("MAX_PDF_SIZE_MB", "25")
+    monkeypatch.setenv("CHUNK_SIZE", "800")
+    monkeypatch.setenv("CHUNK_OVERLAP", "100")
 
     settings = get_settings(env_file=tmp_path / ".env.missing")
 
@@ -46,6 +50,8 @@ def test_settings_from_env(clean_env: None, monkeypatch: pytest.MonkeyPatch, tmp
     assert settings.db_path == tmp_path / "custom.db"
     assert settings.pdf_storage_dir == tmp_path / "pdfs"
     assert settings.max_pdf_size_mb == 25
+    assert settings.chunk_size == 800
+    assert settings.chunk_overlap == 100
 
 
 def test_invalid_log_level_raises(clean_env: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -67,6 +73,33 @@ def test_invalid_max_pdf_size_mb_raises(
     monkeypatch.setenv("MAX_PDF_SIZE_MB", bad_size)
 
     with pytest.raises(ValueError, match="MAX_PDF_SIZE_MB"):
+        get_settings(env_file=tmp_path / ".env.missing")
+
+
+@pytest.mark.parametrize(
+    ("chunk_size", "chunk_overlap"),
+    [
+        ("0", "0"),
+        ("-100", "0"),
+        ("abc", "100"),
+        ("1000", "-1"),
+        ("1000", "1000"),
+        ("1000", "1200"),
+        ("1000", "xyz"),
+    ],
+)
+def test_invalid_chunk_config_raises(
+    clean_env: None,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    chunk_size: str,
+    chunk_overlap: str,
+) -> None:
+    """Verify invalid CHUNK_SIZE or CHUNK_OVERLAP raises a ValueError."""
+    monkeypatch.setenv("CHUNK_SIZE", chunk_size)
+    monkeypatch.setenv("CHUNK_OVERLAP", chunk_overlap)
+
+    with pytest.raises(ValueError, match="CHUNK_"):
         get_settings(env_file=tmp_path / ".env.missing")
 
 
