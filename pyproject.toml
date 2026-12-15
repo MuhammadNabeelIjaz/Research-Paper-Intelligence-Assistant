@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "research-paper-intelligence-assistant"
+version = "0.1.0"
+description = "Foundation for the Research Paper Intelligence Assistant."
+requires-python = ">=3.11"
+license = { file = "LICENSE" }
+dependencies = [
+    "python-dotenv>=1.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[project.urls]
+Repository = "https://github.com/MuhammadNabeelIjaz/Research-Paper-Intelligence-Assistant.git"
+
+[project.scripts]
+research-assistant = "research_assistant.main:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-v"
