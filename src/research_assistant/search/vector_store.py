@@ -1,0 +1,173 @@
+"""Persistent ChromaDB vector store for document chunk embeddings."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
+
+import chromadb
+
+from research_assistant.chunking.models import DocumentChunk
+from research_assistant.documents.models import Document
+from research_assistant.search.exceptions import VectorStoreError
+from research_assistant.search.models import SearchResult
+
+
+class ChromaVectorStore:
+    """Manages a persistent ChromaDB collection for research paper chunks."""
+
+    COLLECTION_NAME = "research_papers"
+
+    def __init__(self, persist_dir: Path) -> None:
+        self._persist_dir = persist_dir
+        self._client = None
+        self._collection = None
+
+    def _get_collection(self):
+        if self._collection is None:
+            try:
+                self._persist_dir.mkdir(parents=True, exist_ok=True)
+                self._client = chromadb.PersistentClient(path=str(self._persist_dir))
+                self._collection = self._client.get_or_create_collection(
+                    name=self.COLLECTION_NAME,
+                    metadata={"hnsw:space": "cosine"},
+                )
+            except Exception as exc:
+                raise VectorStoreError("Failed to initialize ChromaDB vector store.") from exc
+        return self._collection
+
+    def upsert_chunks(
+        self,
+        document: Document,
+        chunks: Sequence[DocumentChunk],
+        embeddings: Sequence[list[float]],
+    ) -> int:
+        """Replace the document's vectors with the given chunks."""
+        if len(chunks) != len(embeddings):
+            raise VectorStoreError("Chunks and embeddings count mismatch.")
+
+        collection = self._get_collection()
+        self.delete_by_document(document.id)
+        if not chunks:
+            return 0
+
+        ids: list[str] = []
+        documents: list[str] = []
+        metadatas: list[dict[str, Any]] = []
+        for chunk in chunks:
+            if not chunk.id:
+                raise VectorStoreError("Persisted chunk must have an id before indexing.")
+            ids.append(chunk.id)
+            documents.append(chunk.text)
+            meta: dict[str, Any] = {
+                "document_id": document.id,
+                "chunk_index": chunk.chunk_index,
+                "filename": document.filename,
+                "page_start": chunk.page_start,
+                "page_end": chunk.page_end,
+            }
+            if document.title is not None:
+                meta["title"] = document.title
+            if document.year is not None:
+                meta["year"] = document.year
+            if chunk.section is not None:
+                meta["section"] = chunk.section
+            metadatas.append(meta)
+
+        try:
+            collection.upsert(
+                ids=ids,
+                embeddings=list(embeddings),
+                documents=documents,
+                metadatas=metadatas,
+            )
+        except Exception as exc:
+            raise VectorStoreError("Failed to upsert chunks into ChromaDB.") from exc
+        return len(ids)
+
+    def delete_by_document(self, document_id: str) -> None:
+        """Remove all vector entries belonging to document_id."""
+        collection = self._get_collection()
+        try:
+            collection.delete(where={"document_id": document_id})
+        except Exception as exc:
+            raise VectorStoreError("Failed to delete document vectors from ChromaDB.") from exc
+
+    def count(self) -> int:
+        """Return total number of indexed chunk vectors."""
+        collection = self._get_collection()
+        try:
+            return int(collection.count())
+        except Exception as exc:
+            raise VectorStoreError("Failed to count vectors in ChromaDB.") from exc
+
+    def query(
+        self,
+        query_embedding: list[float],
+        *,
+        top_k: int = 5,
+        document_ids: Sequence[str] | None = None,
+        year: int | None = None,
+    ) -> list[SearchResult]:
+        """Query similar chunks with optional paper and year filters."""
+        if top_k <= 0:
+            raise ValueError("top_k must be positive.")
+
+        collection = self._get_collection()
+        total = self.count()
+        if total == 0:
+            return []
+
+        clauses: list[dict[str, Any]] = []
+        if document_ids:
+            unique_ids = list(dict.fromkeys(document_ids))
+            if len(unique_ids) == 1:
+                clauses.append({"document_id": unique_ids[0]})
+            else:
+                clauses.append({"document_id": {"$in": unique_ids}})
+        if year is not None:
+            clauses.append({"year": year})
+
+        where: dict[str, Any] | None = None
+        if len(clauses) == 1:
+            where = clauses[0]
+        elif len(clauses) > 1:
+            where = {"$and": clauses}
+
+        n_results = min(top_k, total)
+        try:
+            raw = collection.query(
+                query_embeddings=[query_embedding],
+                n_results=n_results,
+                where=where,
+                include=["documents", "metadatas", "distances"],
+            )
+        except Exception as exc:
+            raise VectorStoreError("ChromaDB similarity query failed.") from exc
+
+        ids_list = (raw.get("ids") or [[]])[0]
+        docs_list = (raw.get("documents") or [[]])[0]
+        metas_list = (raw.get("metadatas") or [[]])[0]
+        dists_list = (raw.get("distances") or [[]])[0]
+
+        results: list[SearchResult] = []
+        for chunk_id, text, meta, distance in zip(ids_list, docs_list, metas_list, dists_list):
+            # Chroma cosine distance is in [0, 2]; convert to similarity score in [-1, 1].
+            score = round(1.0 - float(distance), 4)
+            results.append(
+                SearchResult(
+                    chunk_id=str(chunk_id),
+                    document_id=str(meta["document_id"]),
+                    chunk_index=int(meta["chunk_index"]),
+                    filename=str(meta.get("filename", "")),
+                    title=meta.get("title"),
+                    year=int(meta["year"]) if meta.get("year") is not None else None,
+                    page_start=int(meta["page_start"]),
+                    page_end=int(meta["page_end"]),
+                    section=meta.get("section"),
+                    text=str(text),
+                    score=score,
+                )
+            )
+        return results

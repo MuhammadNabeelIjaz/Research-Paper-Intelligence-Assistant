@@ -9,6 +9,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 VALID_LOG_LEVELS = frozenset({"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"})
+VALID_EMBEDDING_PROVIDERS = frozenset({"local", "gemini", "hash"})
 
 
 @dataclass(frozen=True)
@@ -24,6 +25,9 @@ class Settings:
     max_pdf_size_mb: int
     chunk_size: int = 1000
     chunk_overlap: int = 150
+    chroma_persist_dir: Path = Path("data/chroma")
+    embedding_provider: str = "local"
+    embedding_model: str = "all-MiniLM-L6-v2"
 
     @property
     def max_pdf_size_bytes(self) -> int:
@@ -82,6 +86,18 @@ def get_settings(env_file: Path | str | None = None) -> Settings:
             f"Invalid CHUNK_OVERLAP '{chunk_overlap}'. Must be >= 0 and < CHUNK_SIZE ({chunk_size})."
         )
 
+    raw_chroma_dir = os.getenv("CHROMA_PERSIST_DIR", "").strip()
+    chroma_persist_dir = Path(raw_chroma_dir) if raw_chroma_dir else data_dir / "chroma"
+
+    embedding_provider = os.getenv("EMBEDDING_PROVIDER", "local").strip().lower()
+    if embedding_provider not in VALID_EMBEDDING_PROVIDERS:
+        valid = ", ".join(sorted(VALID_EMBEDDING_PROVIDERS))
+        raise ValueError(
+            f"Invalid EMBEDDING_PROVIDER '{embedding_provider}'. Must be one of: {valid}."
+        )
+
+    embedding_model = os.getenv("EMBEDDING_MODEL", "all-MiniLM-L6-v2").strip() or "all-MiniLM-L6-v2"
+
     return Settings(
         app_name=app_name,
         app_env=app_env,
@@ -92,4 +108,7 @@ def get_settings(env_file: Path | str | None = None) -> Settings:
         max_pdf_size_mb=max_pdf_size_mb,
         chunk_size=chunk_size,
         chunk_overlap=chunk_overlap,
+        chroma_persist_dir=chroma_persist_dir,
+        embedding_provider=embedding_provider,
+        embedding_model=embedding_model,
     )
