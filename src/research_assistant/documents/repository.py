@@ -134,7 +134,8 @@ class DocumentRepository:
         """Persist extracted metadata and pages atomically, replacing any prior pages."""
         now = _utc_now_iso()
         with self._db.transaction() as conn:
-            # Clear existing pages so re-extraction never leaves stale or duplicate rows.
+            # Clear existing chunks and pages so re-extraction never leaves stale or duplicate rows.
+            conn.execute("DELETE FROM document_chunks WHERE document_id = ?", (doc_id,))
             conn.execute("DELETE FROM document_pages WHERE document_id = ?", (doc_id,))
             conn.executemany(
                 """

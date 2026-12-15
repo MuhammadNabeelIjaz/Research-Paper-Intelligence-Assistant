@@ -17,6 +17,8 @@ def clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "DB_PATH",
         "PDF_STORAGE_DIR",
         "MAX_PDF_SIZE_MB",
+        "CHUNK_SIZE",
+        "CHUNK_OVERLAP",
     ):
         monkeypatch.delenv(key, raising=False)
 
