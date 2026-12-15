@@ -1,7 +1,8 @@
-"""Shared pytest fixtures."""
+"""Shared pytest fixtures and synthetic PDF helpers."""
 
 from __future__ import annotations
 
+import pymupdf
 import pytest
 
 
@@ -14,5 +15,51 @@ def clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "LOG_LEVEL",
         "DATA_DIR",
         "DB_PATH",
+        "PDF_STORAGE_DIR",
+        "MAX_PDF_SIZE_MB",
     ):
         monkeypatch.delenv(key, raising=False)
+
+
+def build_pdf_bytes(
+    pages: list[str] | None = None,
+    *,
+    title: str | None = None,
+    author: str | None = None,
+    creation_date: str | None = None,
+    encrypt_password: str | None = None,
+    heading: str | None = None,
+) -> bytes:
+    """Generate an in-memory PDF for testing using PyMuPDF."""
+    doc = pymupdf.open()
+    page_texts = pages or ["Sample research paper content on page 1."]
+
+    for idx, text in enumerate(page_texts):
+        page = doc.new_page()
+        y = 72
+        if idx == 0 and heading:
+            page.insert_text((72, y), heading, fontsize=18)
+            y += 32
+        page.insert_text((72, y), text, fontsize=11)
+
+    metadata: dict[str, str] = {}
+    if title is not None:
+        metadata["title"] = title
+    if author is not None:
+        metadata["author"] = author
+    if creation_date is not None:
+        metadata["creationDate"] = creation_date
+    if metadata:
+        doc.set_metadata(metadata)
+
+    if encrypt_password:
+        pdf_bytes = doc.tobytes(
+            encryption=pymupdf.PDF_ENCRYPT_AES_256,
+            user_pw=encrypt_password,
+            owner_pw=encrypt_password,
+        )
+    else:
+        pdf_bytes = doc.tobytes()
+
+    doc.close()
+    return pdf_bytes

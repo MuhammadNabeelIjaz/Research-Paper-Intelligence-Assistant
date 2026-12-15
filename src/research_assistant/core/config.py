@@ -20,6 +20,13 @@ class Settings:
     log_level: str
     data_dir: Path
     db_path: Path
+    pdf_storage_dir: Path
+    max_pdf_size_mb: int
+
+    @property
+    def max_pdf_size_bytes(self) -> int:
+        """Maximum allowed PDF file size in bytes."""
+        return self.max_pdf_size_mb * 1024 * 1024
 
 
 def get_settings(env_file: Path | str | None = None) -> Settings:
@@ -37,6 +44,18 @@ def get_settings(env_file: Path | str | None = None) -> Settings:
     raw_db_path = os.getenv("DB_PATH", "").strip()
     db_path = Path(raw_db_path) if raw_db_path else data_dir / "research_assistant.db"
 
+    raw_pdf_dir = os.getenv("PDF_STORAGE_DIR", "").strip()
+    pdf_storage_dir = Path(raw_pdf_dir) if raw_pdf_dir else data_dir / "pdfs"
+
+    raw_max_size = os.getenv("MAX_PDF_SIZE_MB", "50").strip()
+    try:
+        max_pdf_size_mb = int(raw_max_size)
+    except ValueError as exc:
+        raise ValueError(f"Invalid MAX_PDF_SIZE_MB '{raw_max_size}'. Must be a positive integer.") from exc
+
+    if max_pdf_size_mb <= 0:
+        raise ValueError(f"Invalid MAX_PDF_SIZE_MB '{max_pdf_size_mb}'. Must be greater than 0.")
+
     if log_level not in VALID_LOG_LEVELS:
         valid = ", ".join(sorted(VALID_LOG_LEVELS))
         raise ValueError(f"Invalid LOG_LEVEL '{log_level}'. Must be one of: {valid}.")
@@ -47,4 +66,6 @@ def get_settings(env_file: Path | str | None = None) -> Settings:
         log_level=log_level,
         data_dir=data_dir,
         db_path=db_path,
+        pdf_storage_dir=pdf_storage_dir,
+        max_pdf_size_mb=max_pdf_size_mb,
     )

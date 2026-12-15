@@ -22,6 +22,9 @@ def test_default_settings(clean_env: None, tmp_path: Path) -> None:
     assert settings.log_level == "INFO"
     assert settings.data_dir == Path("data")
     assert settings.db_path == Path("data/research_assistant.db")
+    assert settings.pdf_storage_dir == Path("data/pdfs")
+    assert settings.max_pdf_size_mb == 50
+    assert settings.max_pdf_size_bytes == 50 * 1024 * 1024
 
 
 def test_settings_from_env(clean_env: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -31,6 +34,8 @@ def test_settings_from_env(clean_env: None, monkeypatch: pytest.MonkeyPatch, tmp
     monkeypatch.setenv("LOG_LEVEL", "debug")
     monkeypatch.setenv("DATA_DIR", "custom_data")
     monkeypatch.setenv("DB_PATH", str(tmp_path / "custom.db"))
+    monkeypatch.setenv("PDF_STORAGE_DIR", str(tmp_path / "pdfs"))
+    monkeypatch.setenv("MAX_PDF_SIZE_MB", "25")
 
     settings = get_settings(env_file=tmp_path / ".env.missing")
 
@@ -39,6 +44,8 @@ def test_settings_from_env(clean_env: None, monkeypatch: pytest.MonkeyPatch, tmp
     assert settings.log_level == "DEBUG"
     assert settings.data_dir == Path("custom_data")
     assert settings.db_path == tmp_path / "custom.db"
+    assert settings.pdf_storage_dir == tmp_path / "pdfs"
+    assert settings.max_pdf_size_mb == 25
 
 
 def test_invalid_log_level_raises(clean_env: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -46,6 +53,20 @@ def test_invalid_log_level_raises(clean_env: None, monkeypatch: pytest.MonkeyPat
     monkeypatch.setenv("LOG_LEVEL", "VERBOSE")
 
     with pytest.raises(ValueError, match="Invalid LOG_LEVEL"):
+        get_settings(env_file=tmp_path / ".env.missing")
+
+
+@pytest.mark.parametrize("bad_size", ["0", "-5", "abc"])
+def test_invalid_max_pdf_size_mb_raises(
+    clean_env: None,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    bad_size: str,
+) -> None:
+    """Verify invalid or non-positive MAX_PDF_SIZE_MB raises a ValueError."""
+    monkeypatch.setenv("MAX_PDF_SIZE_MB", bad_size)
+
+    with pytest.raises(ValueError, match="MAX_PDF_SIZE_MB"):
         get_settings(env_file=tmp_path / ".env.missing")
 
 
