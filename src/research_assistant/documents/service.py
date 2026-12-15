@@ -1,0 +1,199 @@
+"""Application service for PDF upload, processing, library queries, and deletion."""
+
+from __future__ import annotations
+
+import logging
+import sqlite3
+import uuid
+from collections.abc import Sequence
+from pathlib import Path
+
+from research_assistant.documents.exceptions import (
+    DocumentError,
+    DocumentNotFoundError,
+    DocumentStorageError,
+)
+from research_assistant.documents.models import (
+    BatchUploadItemResult,
+    BatchUploadResult,
+    Document,
+    DocumentPage,
+    DocumentStatus,
+    UploadResult,
+)
+from research_assistant.documents.processor import (
+    compute_sha256,
+    extract_pdf_content,
+    validate_pdf_bytes,
+)
+from research_assistant.documents.repository import DocumentRepository
+
+logger = logging.getLogger(__name__)
+
+
+class DocumentService:
+    """Coordinates PDF validation, storage, extraction, and library operations."""
+
+    def __init__(
+        self,
+        repository: DocumentRepository,
+        storage_dir: Path,
+        max_pdf_size_bytes: int,
+    ) -> None:
+        self._repo = repository
+        self._storage_dir = storage_dir
+        self._max_pdf_size_bytes = max_pdf_size_bytes
+
+    def _safe_storage_path(self, doc_id: str, safe_filename: str) -> Path:
+        self._storage_dir.mkdir(parents=True, exist_ok=True)
+        base = self._storage_dir.resolve()
+        candidate = (base / f"{doc_id}_{safe_filename}").resolve()
+        if not candidate.is_relative_to(base):
+            raise DocumentStorageError("Resolved storage path escapes the PDF storage directory.")
+        if candidate.exists():
+            raise DocumentStorageError("Target storage file already exists.")
+        return candidate
+
+    def _process_existing_file(self, doc_id: str, file_path: Path) -> Document:
+        """Run extraction for a persisted document and update status."""
+        self._repo.update_status(doc_id, DocumentStatus.PROCESSING, error_message=None)
+        try:
+            extraction = extract_pdf_content(file_path)
+            return self._repo.save_extraction(doc_id, extraction)
+        except DocumentError as exc:
+            self._repo.update_status(doc_id, DocumentStatus.FAILED, error_message=str(exc))
+            raise
+        except Exception as exc:
+            self._repo.update_status(
+                doc_id,
+                DocumentStatus.FAILED,
+                error_message="PDF processing failed due to an internal error.",
+            )
+            logger.exception("Unexpected error processing document %s", doc_id)
+            raise DocumentError("PDF processing failed.") from exc
+
+    def upload_pdf(self, filename: str, content: bytes) -> UploadResult:
+        """Validate, deduplicate, store, and extract a single PDF."""
+        safe_name = validate_pdf_bytes(content, filename, self._max_pdf_size_bytes)
+        sha256 = compute_sha256(content)
+
+        existing = self._repo.get_by_sha256(sha256)
+        if existing is not None:
+            logger.info("Duplicate PDF detected (sha256=%s, existing_id=%s)", sha256, existing.id)
+            return UploadResult(document=existing, is_duplicate=True)
+
+        doc_id = str(uuid.uuid4())
+        target_path = self._safe_storage_path(doc_id, safe_name)
+
+        try:
+            target_path.write_bytes(content)
+        except OSError as exc:
+            raise DocumentStorageError("Failed to store uploaded PDF file.") from exc
+
+        try:
+            self._repo.create_document(
+                doc_id=doc_id,
+                filename=safe_name,
+                file_path=str(target_path),
+                sha256=sha256,
+                file_size_bytes=len(content),
+                status=DocumentStatus.PENDING,
+            )
+        except sqlite3.IntegrityError:
+            # Clean up orphaned file and check if a concurrent upload inserted the same SHA-256.
+            self._remove_file_quietly(target_path)
+            existing = self._repo.get_by_sha256(sha256)
+            if existing is not None:
+                logger.info(
+                    "Concurrent duplicate PDF detected (sha256=%s, existing_id=%s)",
+                    sha256,
+                    existing.id,
+                )
+                return UploadResult(document=existing, is_duplicate=True)
+            raise
+        except Exception:
+            # Clean up orphaned file if database record creation fails.
+            self._remove_file_quietly(target_path)
+            raise
+
+        document = self._process_existing_file(doc_id, target_path)
+        logger.info("Processed PDF '%s' (id=%s, pages=%s)", safe_name, doc_id, document.page_count)
+        return UploadResult(document=document, is_duplicate=False)
+
+    def upload_pdfs(self, files: Sequence[tuple[str, bytes]]) -> BatchUploadResult:
+        """Upload multiple PDFs; failures on individual files do not stop the batch."""
+        items: list[BatchUploadItemResult] = []
+        for filename, content in files:
+            try:
+                result = self.upload_pdf(filename, content)
+                items.append(
+                    BatchUploadItemResult(
+                        filename=filename,
+                        success=True,
+                        document=result.document,
+                        is_duplicate=result.is_duplicate,
+                    )
+                )
+            except DocumentError as exc:
+                logger.warning("Failed to upload '%s': %s", filename, exc)
+                items.append(
+                    BatchUploadItemResult(
+                        filename=filename,
+                        success=False,
+                        error=str(exc),
+                    )
+                )
+            except Exception:
+                logger.exception("Unexpected error uploading '%s'", filename)
+                items.append(
+                    BatchUploadItemResult(
+                        filename=filename,
+                        success=False,
+                        error="Unexpected error while uploading PDF.",
+                    )
+                )
+        return BatchUploadResult(results=items)
+
+    def list_documents(self) -> list[Document]:
+        """Return all documents in the library."""
+        return self._repo.list_all()
+
+    def get_document(self, doc_id: str) -> Document:
+        """Return a document by ID or raise DocumentNotFoundError."""
+        doc = self._repo.get_by_id(doc_id)
+        if doc is None:
+            raise DocumentNotFoundError(f"Document '{doc_id}' was not found.")
+        return doc
+
+    def get_document_pages(self, doc_id: str) -> list[DocumentPage]:
+        """Return extracted pages for a document or raise DocumentNotFoundError."""
+        self.get_document(doc_id)
+        return self._repo.get_pages(doc_id)
+
+    def delete_document(self, doc_id: str) -> None:
+        """Delete a document from the database and remove its stored PDF file."""
+        doc = self.get_document(doc_id)
+        self._repo.delete_document(doc_id)
+        self._remove_file_quietly(Path(doc.file_path))
+        logger.info("Deleted document '%s' (id=%s)", doc.filename, doc_id)
+
+    def retry_processing(self, doc_id: str) -> Document:
+        """Retry extraction for an existing document."""
+        doc = self.get_document(doc_id)
+        file_path = Path(doc.file_path)
+        if not file_path.is_file():
+            self._repo.update_status(
+                doc_id,
+                DocumentStatus.FAILED,
+                error_message="Stored PDF file is missing.",
+            )
+            raise DocumentStorageError("Stored PDF file is missing.")
+        return self._process_existing_file(doc_id, file_path)
+
+    @staticmethod
+    def _remove_file_quietly(path: Path) -> None:
+        try:
+            if path.exists():
+                path.unlink()
+        except OSError as exc:
+            logger.warning("Could not remove PDF file '%s': %s", path, exc)
