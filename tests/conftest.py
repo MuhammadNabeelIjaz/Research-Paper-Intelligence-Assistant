@@ -19,6 +19,9 @@ def clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "MAX_PDF_SIZE_MB",
         "CHUNK_SIZE",
         "CHUNK_OVERLAP",
+        "EMBEDDING_PROVIDER",
+        "EMBEDDING_MODEL",
+        "CHROMA_PERSIST_DIR",
     ):
         monkeypatch.delenv(key, raising=False)
 
