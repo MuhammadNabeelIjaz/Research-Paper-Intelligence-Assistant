@@ -6,6 +6,15 @@ from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
+class IndexResult:
+    """Summary of indexing a document's chunks into the vector store."""
+
+    document_id: str
+    indexed_count: int
+    reused_chunks: bool
+
+
+@dataclass(frozen=True)
 class SearchResult:
     """A single semantic search hit with source paper and page citation metadata."""
 

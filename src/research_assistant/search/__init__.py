@@ -12,7 +12,8 @@ from research_assistant.search.exceptions import (
     SearchError,
     VectorStoreError,
 )
-from research_assistant.search.models import SearchResult
+from research_assistant.search.models import IndexResult, SearchResult
+from research_assistant.search.service import SearchService
 from research_assistant.search.vector_store import ChromaVectorStore
 
 __all__ = [
@@ -21,9 +22,11 @@ __all__ = [
     "EmbeddingProvider",
     "GeminiEmbeddingProvider",
     "HashEmbeddingProvider",
+    "IndexResult",
     "LocalOnnxEmbeddingProvider",
     "SearchError",
     "SearchResult",
+    "SearchService",
     "VectorStoreError",
     "create_embedding_provider",
 ]
