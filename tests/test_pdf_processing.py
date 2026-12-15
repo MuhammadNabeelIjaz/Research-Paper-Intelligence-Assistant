@@ -14,6 +14,7 @@ from research_assistant.documents.exceptions import (
     InvalidPDFError,
 )
 from research_assistant.documents.processor import (
+    clean_extracted_text,
     compute_sha256,
     extract_pdf_content,
     sanitize_filename,
@@ -135,6 +136,139 @@ def test_compute_sha256_deterministic() -> None:
     assert len(compute_sha256(data)) == 64
 
 
+def test_clean_extracted_text_ligatures_dehyphenation_and_paragraphs() -> None:
+    """Verify NFKC/ligature normalization, safe de-hyphenation, and paragraph preservation."""
+    raw = (
+        "Efﬁcient ﬂow of state-of-the-art   models.\r\n"
+        "This is an inter-\nnational benchmark.\n\n\n\n"
+        "Second paragraph   here.  "
+    )
+    cleaned = clean_extracted_text(raw)
+
+    assert "Efficient flow of state-of-the-art models." in cleaned
+    assert "international benchmark." in cleaned
+    assert "\n\nSecond paragraph here." in cleaned
+    assert "\n\n\n" not in cleaned
+
+
+def test_repeated_headers_footers_stripped_while_legitimate_content_kept(tmp_path: Path) -> None:
+    """Verify repeated margin headers/footers are stripped without removing body/short lines."""
+    doc = pymupdf.open()
+    for idx in range(1, 5):
+        page = doc.new_page()
+        page.insert_text((72, 40), "Journal of AI Research 2026", fontsize=9)
+        page.insert_text((72, 120), f"Unique body content on page {idx}.", fontsize=11)
+        page.insert_text((72, 150), "Repeated legitimate body observation.", fontsize=11)
+        page.insert_text((72, 760), "Confidential Preprint Copy", fontsize=9)
+    pdf_path = tmp_path / "headers.pdf"
+    doc.save(pdf_path)
+    doc.close()
+
+    result = extract_pdf_content(pdf_path)
+
+    for idx, page in enumerate(result.pages, start=1):
+        assert "Journal of AI Research 2026" not in page.text
+        assert "Confidential Preprint Copy" not in page.text
+        assert f"Unique body content on page {idx}." in page.text
+        assert "Repeated legitimate body observation." in page.text
+
+
+def test_multicolumn_reading_order(tmp_path: Path) -> None:
+    """Verify two-column academic layout reads left column before right column."""
+    doc = pymupdf.open()
+    page = doc.new_page(width=612, height=792)
+    # Full-width header
+    page.insert_text((72, 60), "Two Column Paper", fontsize=16)
+    # Left column blocks
+    page.insert_text((50, 140), "Left column top.", fontsize=11)
+    page.insert_text((50, 220), "Left column bottom.", fontsize=11)
+    # Right column blocks
+    page.insert_text((340, 140), "Right column top.", fontsize=11)
+    page.insert_text((340, 220), "Right column bottom.", fontsize=11)
+    pdf_path = tmp_path / "twocol.pdf"
+    doc.save(pdf_path)
+    doc.close()
+
+    result = extract_pdf_content(pdf_path)
+    text = result.pages[0].text
+
+    assert text.index("Left column top.") < text.index("Left column bottom.")
+    assert text.index("Left column bottom.") < text.index("Right column top.")
+    assert text.index("Right column top.") < text.index("Right column bottom.")
+
+
+def test_threecolumn_reading_order(tmp_path: Path) -> None:
+    """D9-02 regression: a 3-column layout must not interleave columns word-by-word.
+
+    The prior 2-column-only heuristic fell back to sort=True on any layout with more
+    than two columns, which spliced simultaneous lines from each column together.
+    """
+    doc = pymupdf.open()
+    page = doc.new_page(width=612, height=792)
+    # Full-width banner, wider than any single column (must not merge the column bands).
+    page.insert_text((60, 60), "Three Column Synthetic Layout Banner Spanning Full Width", fontsize=13)
+    # Three columns, left to right, each with two stacked lines.
+    page.insert_text((60, 140), "Column A top line.", fontsize=10)
+    page.insert_text((60, 220), "Column A bottom line.", fontsize=10)
+    page.insert_text((240, 140), "Column B top line.", fontsize=10)
+    page.insert_text((240, 220), "Column B bottom line.", fontsize=10)
+    page.insert_text((420, 140), "Column C top line.", fontsize=10)
+    page.insert_text((420, 220), "Column C bottom line.", fontsize=10)
+    pdf_path = tmp_path / "threecol.pdf"
+    doc.save(pdf_path)
+    doc.close()
+
+    result = extract_pdf_content(pdf_path)
+    text = result.pages[0].text
+
+    # Each column must read top-to-bottom as a unit, left column first, and no column's
+    # lines may be interrupted by another column's text in between.
+    assert text.index("Column A top line.") < text.index("Column A bottom line.")
+    assert text.index("Column A bottom line.") < text.index("Column B top line.")
+    assert text.index("Column B top line.") < text.index("Column B bottom line.")
+    assert text.index("Column B bottom line.") < text.index("Column C top line.")
+    assert text.index("Column C top line.") < text.index("Column C bottom line.")
+    # The scrambled-sort failure mode interleaves words; guard against any column's
+    # bottom line appearing before a different column's top line out of order.
+    assert "Column A bottom line. Column C" not in text.replace("\n", " ")
+
+
+def test_generic_embedded_title_falls_back_to_first_page_title(tmp_path: Path) -> None:
+    """Verify generic embedded title triggers Page 1 dominant title inference."""
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((72, 90), "Neural Scaling Laws for Retrieval", fontsize=20)
+    page.insert_text((72, 160), "1. Introduction", fontsize=13)
+    page.insert_text((72, 190), "Body paragraph with normal font size.", fontsize=10)
+    doc.set_metadata({"title": "Untitled", "author": "Dr. Ada Lovelace"})
+    pdf_path = tmp_path / "fallback_title.pdf"
+    doc.save(pdf_path)
+    doc.close()
+
+    result = extract_pdf_content(pdf_path)
+
+    assert result.title == "Neural Scaling Laws for Retrieval"
+    assert result.authors == "Dr. Ada Lovelace"
+    # Document title should not be duplicated as a section heading.
+    assert "Neural Scaling Laws for Retrieval" not in result.pages[0].section_headings
+    assert "1. Introduction" in result.pages[0].section_headings
+
+
+def test_ambiguous_first_page_title_returns_none(tmp_path: Path) -> None:
+    """Verify disconnected equal-size large headings on Page 1 return None for title."""
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((72, 80), "First Large Heading", fontsize=20)
+    page.insert_text((72, 260), "Second Disconnected Heading", fontsize=20)
+    page.insert_text((72, 320), "Body text here.", fontsize=10)
+    pdf_path = tmp_path / "ambiguous.pdf"
+    doc.save(pdf_path)
+    doc.close()
+
+    result = extract_pdf_content(pdf_path)
+    assert result.title is None
+
+
 def test_section_heading_filtering_and_cross_page_context(tmp_path: Path) -> None:
     """Verify captions/URLs/bold sentences are filtered and active_section crosses pages."""
     doc = pymupdf.open()
@@ -194,6 +328,25 @@ def test_mixed_text_and_blank_pages_succeeds(tmp_path: Path) -> None:
     assert result.pages[1].text == ""
 
 
+def test_dehyphenation_preserves_linebroken_compounds() -> None:
+    """Verify ordinary line-break dehyphenation while preserving hyphenated compounds."""
+    raw = "An inter-\nnational study of state-of-the-\nart and end-to-\nend models."
+    cleaned = clean_extracted_text(raw)
+
+    assert "international study" in cleaned
+    assert "state-of-the-art" in cleaned
+    assert "end-to-end" in cleaned
+
+
+def test_clean_extracted_text_is_idempotent() -> None:
+    """Verify repeated cleaning does not progressively alter text."""
+    raw = "Efﬁcient inter-\nnational   state-of-the-\nart\r\n\r\n\r\nParagraph two.  "
+    once = clean_extracted_text(raw)
+    twice = clean_extracted_text(once)
+
+    assert twice == once
+
+
 def test_multi_heading_page_updates_active_section_for_next_page(tmp_path: Path) -> None:
     """Verify the last heading on a multi-heading page carries over to the next page."""
     doc = pymupdf.open()
@@ -216,3 +369,48 @@ def test_multi_heading_page_updates_active_section_for_next_page(tmp_path: Path)
     assert result.pages[0].active_section == "1. Introduction"
     assert result.pages[1].section_headings == []
     assert result.pages[1].active_section == "2. Related Work"
+
+
+def test_mixed_layout_midpage_fullwidth_fallback_is_safe(tmp_path: Path) -> None:
+    """Verify mid-page full-width block between columns falls back safely without dropping text."""
+    doc = pymupdf.open()
+    page = doc.new_page(width=612, height=792)
+    page.insert_text((50, 80), "Upper left.", fontsize=11)
+    page.insert_text((340, 80), "Upper right.", fontsize=11)
+    page.insert_text((50, 200), "Full-width mid-page summary banner spanning across both columns.", fontsize=11)
+    page.insert_text((50, 320), "Lower left.", fontsize=11)
+    page.insert_text((340, 320), "Lower right.", fontsize=11)
+
+    pdf_path = tmp_path / "mixed_layout.pdf"
+    doc.save(pdf_path)
+    doc.close()
+
+    result = extract_pdf_content(pdf_path)
+    text = result.pages[0].text
+
+    assert "Upper left." in text
+    assert "Full-width mid-page summary banner spanning across both columns." in text
+    assert "Lower right." in text
+    assert text.index("Upper left.") < text.index("Full-width mid-page summary banner")
+    assert text.index("Full-width mid-page summary banner") < text.index("Lower left.")
+
+
+def test_short_document_headers_footers_not_stripped(tmp_path: Path) -> None:
+    """Verify documents with fewer than 3 pages do not strip repeated margin lines."""
+    doc = pymupdf.open()
+    for idx in range(1, 3):
+        page = doc.new_page()
+        page.insert_text((72, 40), "Short Doc Header Line", fontsize=9)
+        page.insert_text((72, 120), f"Body content {idx}.", fontsize=11)
+        page.insert_text((72, 760), "Short Doc Footer Line", fontsize=9)
+
+    pdf_path = tmp_path / "short_doc.pdf"
+    doc.save(pdf_path)
+    doc.close()
+
+    result = extract_pdf_content(pdf_path)
+
+    assert len(result.pages) == 2
+    for page in result.pages:
+        assert "Short Doc Header Line" in page.text
+        assert "Short Doc Footer Line" in page.text
