@@ -33,6 +33,8 @@ class Settings:
     llm_model: str | None = None
     llm_api_key: str | None = None
     llm_base_url: str | None = None
+    api_host: str = "127.0.0.1"
+    api_port: int = 8000
 
     @property
     def max_pdf_size_bytes(self) -> int:
@@ -111,6 +113,16 @@ def get_settings(env_file: Path | str | None = None) -> Settings:
     llm_model = os.getenv("LLM_MODEL", "").strip() or None
     llm_api_key = os.getenv("LLM_API_KEY", "").strip() or None
     llm_base_url = os.getenv("LLM_BASE_URL", "").strip() or None
+    api_host = os.getenv("API_HOST", "127.0.0.1").strip() or "127.0.0.1"
+
+    raw_api_port = os.getenv("API_PORT", "8000").strip()
+    try:
+        api_port = int(raw_api_port)
+    except ValueError as exc:
+        raise ValueError(f"Invalid API_PORT '{raw_api_port}'. Must be a valid port.") from exc
+    if not (1 <= api_port <= 65535):
+        raise ValueError(f"Invalid API_PORT '{api_port}'. Must be between 1 and 65535.")
+
     return Settings(
         app_name=app_name,
         app_env=app_env,
@@ -128,4 +140,6 @@ def get_settings(env_file: Path | str | None = None) -> Settings:
         llm_model=llm_model,
         llm_api_key=llm_api_key,
         llm_base_url=llm_base_url,
+        api_host=api_host,
+        api_port=api_port,
     )
