@@ -26,6 +26,8 @@ def clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "LLM_MODEL",
         "LLM_API_KEY",
         "LLM_BASE_URL",
+        "API_HOST",
+        "API_PORT",
     ):
         monkeypatch.delenv(key, raising=False)
 
