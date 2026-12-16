@@ -1,0 +1,8 @@
+# Listen on this computer only. Read when "streamlit run" starts from this folder.
+[server]
+address = "127.0.0.1"
+maxUploadSize = 50
+
+# D10-14: do not send usage metrics.
+[browser]
+gatherUsageStats = false
