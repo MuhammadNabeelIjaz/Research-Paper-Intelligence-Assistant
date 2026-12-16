@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from research_assistant.chunking.models import DocumentChunk
 
@@ -160,6 +160,15 @@ FIELD_SPECS: dict[str, FieldSpec] = {
             r"\bonly (?:evaluated|tested|on|one|a single|three|two)\b", r"\bleft for future\b", r"\bunclear\b|\bremains to be\b"),
     ),
 }
+# Comparison dimension -> field spec key
+DIMENSION_FIELD: dict[str, str] = {
+    "Objectives": "objective",
+    "Methods": "method",
+    "Datasets": "dataset",
+    "Evaluation Metrics": "evaluation_metrics",
+    "Key Findings": "key_findings",
+    "Limitations": "limitations",
+}
 
 _NEGATED_DATASET_RE = re.compile(r"(?i)\b(?:no|not|without|neither|nor|never)\b[^.]{0,40}\b(?:data ?sets?|corpus|benchmark|data)\b")
 _PRIOR_WORK_COMPARE_RE = re.compile(r"(?i)\b(?:shares? (?:some )?similarit(?:y|ies) with|similar to (?:prior|previous|existing)|in contrast to (?:prior|previous))\b")
@@ -307,3 +316,96 @@ def select_field_evidence(
 def _clip(text: str, max_chars: int) -> str:
     text = " ".join(text.split())
     return text if len(text) <= max_chars else text[: max_chars - 3].rstrip() + "..."
+
+
+# --------------------------------------------------------------------------------------------
+# F5: conflict signals (deterministic, cue-based; never used to assert absence of conflict)
+# --------------------------------------------------------------------------------------------
+_CONTRADICTION_CUE_RE = re.compile(
+    r"(?i)\b(?:could not (?:reproduce|replicate|confirm)|(?:fail(?:ed|s)?|unable) to (?:reproduce|replicate|confirm)|"
+    r"did not (?:reproduce|replicate|confirm|hold)|does not hold|do not hold|contradict\w*|in contrast|contrary to|"
+    r"inconsistent with|disagree\w*|refut\w*|not robust|no (?:improvement|benefit|effect)|unlike|conflict\w*|"
+    r"opposite|rather than (?:helping|improving))\b"
+)
+
+
+@dataclass(frozen=True)
+class ConflictSignal:
+    citing_document_id: str
+    cited_document_id: str
+    sentence: str
+    chunk: DocumentChunk
+
+
+def _surname(authors: str | None) -> str | None:
+    if not authors:
+        return None
+    first = re.split(r"[;,]|\band\b", authors)[0].strip()
+    parts = first.split()
+    return parts[-1] if parts and len(parts[-1]) > 2 else None
+
+
+def detect_conflict_signals(
+    docs: Sequence[tuple[str, str | None, str | None]],  # (doc_id, title, authors)
+    chunks_by_doc: dict[str, Sequence[DocumentChunk]],
+) -> list[ConflictSignal]:
+    """Find sentences in paper B that name paper A (first-author surname) and carry a contradiction cue."""
+    signals: list[ConflictSignal] = []
+    for cited_id, _title, authors in docs:
+        surname = _surname(authors)
+        if not surname:
+            continue
+        name_rx = re.compile(rf"\b{re.escape(surname)}\b")
+        for citing_id, _t2, _a2 in docs:
+            if citing_id == cited_id:
+                continue
+            found = False
+            for chunk in _eligible(chunks_by_doc.get(citing_id, ())):
+                sents = _sentences(chunk)
+                for i, sent in enumerate(sents):
+                    if not name_rx.search(sent):
+                        continue
+                    window = " ".join(sents[max(0, i - 1) : i + 2])
+                    if _CONTRADICTION_CUE_RE.search(window):
+                        signals.append(ConflictSignal(citing_id, cited_id, _clip(window, 300), chunk))
+                        found = True
+                        break
+                if found:
+                    break
+    return signals
+
+
+@dataclass
+class QuoteValidation:
+    kept: list[dict] = field(default_factory=list)
+    dropped: int = 0
+
+
+def _norm(text: str) -> str:
+    return " ".join(_TOKEN_RE.findall(text.lower()))
+
+
+def validate_conflicts(raw_conflicts: object, passages_by_doc: dict[str, str]) -> QuoteValidation:
+    """Keep only LLM-reported conflicts whose evidence quotes literally occur in the supplied passages."""
+    result = QuoteValidation()
+    if not isinstance(raw_conflicts, list):
+        return result
+    haystack = {k: _norm(v) for k, v in passages_by_doc.items()}
+    for entry in raw_conflicts:
+        if not isinstance(entry, dict):
+            result.dropped += 1
+            continue
+        a, b = str(entry.get("paper_a", "")), str(entry.get("paper_b", ""))
+        qa, qb = _norm(str(entry.get("evidence_a", ""))), _norm(str(entry.get("evidence_b", "")))
+        ok = (
+            a in haystack and b in haystack and a != b and len(qa) >= 12 and len(qb) >= 12
+            and qa in haystack[a] and qb in haystack[b]
+        )
+        if ok:
+            result.kept.append(
+                {"paper_a": a, "paper_b": b, "claim": str(entry.get("claim", "")).strip(),
+                 "evidence_a": str(entry.get("evidence_a", "")).strip(), "evidence_b": str(entry.get("evidence_b", "")).strip()}
+            )
+        else:
+            result.dropped += 1
+    return result

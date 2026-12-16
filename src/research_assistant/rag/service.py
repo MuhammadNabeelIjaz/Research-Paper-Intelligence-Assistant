@@ -1,4 +1,4 @@
-"""RAG question answering and structured paper summaries."""
+"""RAG Q&A, structured paper summary, and multi-paper comparison service."""
 
 from __future__ import annotations
 
@@ -13,16 +13,20 @@ from research_assistant.chunking.service import ChunkingService
 from research_assistant.documents.exceptions import DocumentNotFoundError
 from research_assistant.documents.models import Document, DocumentStatus
 from research_assistant.documents.repository import DocumentRepository
-from research_assistant.rag.exceptions import LLMProviderError
+from research_assistant.rag.exceptions import InsufficientPapersError, LLMProviderError
 from research_assistant.rag.llm import GroundedExtractiveFallbackProvider, LLMProvider
 from research_assistant.rag import evidence as ev
 from research_assistant.rag.grounding import Passage, supporting_passages
 from research_assistant.rag.models import (
     Citation,
+    ComparisonResult,
+    ConflictItem,
+    PaperComparisonRow,
     RAGAnswer,
     StructuredSummary,
 )
 from research_assistant.rag.prompts import (
+    COMPARISON_SYSTEM_PROMPT,
     QA_SYSTEM_PROMPT,
     SUMMARY_SYSTEM_PROMPT,
 )
@@ -40,6 +44,7 @@ _SUMMARY_FIELDS: tuple[str, ...] = (
     "limitations",
 )
 
+_TOKEN_RE = re.compile(r"[a-z0-9]+")
 
 _UNSUPPORTED = "was not supported by the passages it cited, so extracted text is shown instead"
 _MISSING = ("Not found in paper", "Not specified")
@@ -127,7 +132,7 @@ def _extract_json_object(raw: str) -> dict | None:
 
 
 class RAGService:
-    """Grounded Q&A and structured summarization service."""
+    """Grounded Q&A, structured summarization, and multi-paper comparison service."""
 
     def __init__(
         self,
@@ -359,3 +364,190 @@ class RAGService:
                 values[field_name] = "Not found in paper"
                 citations[field_name] = []
         return values, citations, selected
+
+    def compare_papers(
+        self,
+        document_ids: Sequence[str],
+        *,
+        focus: str | None = None,
+    ) -> ComparisonResult:
+        """Compare at least two READY papers across standard research dimensions with citations."""
+        unique_ids = list(dict.fromkeys(document_ids))
+        if len(unique_ids) < 2:
+            raise InsufficientPapersError("Select at least two distinct papers for comparison.")
+
+        docs = [self._require_ready_doc(doc_id) for doc_id in unique_ids]
+        paper_titles = {doc.id: doc.title or doc.filename for doc in docs}
+        chunks_by_doc: dict[str, list[DocumentChunk]] = {}
+        for doc in docs:
+            chunks = self._chunking.get_chunks(doc.id)
+            if not chunks:
+                chunks = self._chunking.chunk_document(doc.id).chunks
+            chunks_by_doc[doc.id] = chunks
+
+        focus_tokens = _TOKEN_RE.findall(focus.lower()) if focus else []
+        focus_tokens = [t for t in focus_tokens if t not in ev.STOPWORDS and len(t) > 2]
+        rows: list[PaperComparisonRow] = []
+        passages_by_doc: dict[str, list[str]] = {d.id: [] for d in docs}
+        for dimension, field_key in ev.DIMENSION_FIELD.items():
+            values_by_paper: dict[str, str] = {}
+            citations_by_paper: dict[str, list[Citation]] = {}
+            for doc in docs:
+                fe = ev.select_field_evidence(chunks_by_doc[doc.id], field_key, focus_tokens=focus_tokens)
+                if fe is not None:
+                    pages = _format_page_label(fe.chunk.page_start, fe.chunk.page_end)
+                    values_by_paper[doc.id] = f"{fe.text} [{pages}]"
+                    citations_by_paper[doc.id] = [_citation_from_chunk(doc, fe.chunk, fe.text)]
+                    passages_by_doc[doc.id].append(f"[{pages}] {fe.chunk.text}")
+                else:
+                    values_by_paper[doc.id] = "Not specified"
+                    citations_by_paper[doc.id] = []
+            rows.append(
+                PaperComparisonRow(
+                    dimension=dimension,
+                    values_by_paper=values_by_paper,
+                    citations_by_paper=citations_by_paper,
+                )
+            )
+
+        synthesis = (
+            f"Compared {len(docs)} papers ({', '.join(paper_titles.values())}) across "
+            f"{len(rows)} research dimensions.\n"
+        )
+
+        # --- F5: disagreement analysis. The extractive path never asserts that papers agree. ---
+        signals = ev.detect_conflict_signals(
+            [(d.id, d.title, d.authors) for d in docs], chunks_by_doc
+        )
+        by_id = {d.id: d for d in docs}
+        conflicts: list[ConflictItem] = []
+        for sig in signals:
+            description = (
+                f"'{paper_titles[sig.citing_document_id]}' refers to '{paper_titles[sig.cited_document_id]}' "
+                f"in a passage with a contradiction cue: \"{sig.sentence}\""
+            )
+            citations = [_citation_from_chunk(by_id[sig.citing_document_id], sig.chunk)]
+            conflicts.append(ConflictItem(
+                kind="cross_reference_cue",
+                paper_ids=[sig.citing_document_id, sig.cited_document_id],
+                description=description,
+                citations=citations,
+            ))
+        if conflicts:
+            status = "possible_conflicts"
+            disagreements = (
+                "Possible conflicts detected by a keyword heuristic (verify in the cited passages): "
+                + " | ".join(c.description for c in conflicts)
+            )
+        else:
+            status = "not_assessed"
+            disagreements = (
+                "Disagreement analysis was not performed: no language model is configured, and no explicit "
+                "cross-reference contradiction was found by the heuristic. This does NOT mean the papers agree; "
+                "compare the cited passages for each dimension."
+            )
+        used_provider = "extractive-fallback"
+        warnings: list[str] = []
+        if not isinstance(self._llm, GroundedExtractiveFallbackProvider):
+            prompt_parts = [f"Compare papers: {json.dumps(paper_titles)}"]
+            if focus:
+                prompt_parts.append(f"Focus: {focus}")
+            llm_passages: dict[str, str] = {}
+            sources: dict[str, list[DocumentChunk]] = {}
+            for doc in docs:
+                extra = [
+                    f"[{_format_page_label(c.page_start, c.page_end)}] {c.text}"
+                    for c in chunks_by_doc[doc.id][:2]
+                ]
+                texts = list(dict.fromkeys(passages_by_doc[doc.id] + extra))
+                llm_passages[doc.id] = "\n".join(texts)
+                sources[doc.id] = [
+                    c for c in chunks_by_doc[doc.id]
+                    if f"[{_format_page_label(c.page_start, c.page_end)}] {c.text}" in texts
+                ]
+                prompt_parts.append(f"\nPaper {doc.id} ({paper_titles[doc.id]}):\n" + "\n".join(f"- {t}" for t in texts))
+            try:
+                raw = self._llm.generate(COMPARISON_SYSTEM_PROMPT, "\n".join(prompt_parts))
+                parsed = _extract_json_object(raw)
+                if parsed:
+                    parsed_rows = parsed.get("rows")
+                    if isinstance(parsed_rows, list):
+                        row_by_dim = {r.dimension.lower(): r for r in rows}
+                        for entry in parsed_rows:
+                            if not isinstance(entry, dict):
+                                continue
+                            dim_name = str(entry.get("dimension", "")).strip().lower()
+                            target_row = row_by_dim.get(dim_name)
+                            vals = entry.get("values")
+                            if target_row is None or not isinstance(vals, dict):
+                                continue
+                            for doc_id in unique_ids:
+                                val = vals.get(doc_id)
+                                if not isinstance(val, str) or not val.strip():
+                                    continue
+                                if val.strip().rstrip(".") in _MISSING:
+                                    target_row.values_by_paper[doc_id] = "Not specified"
+                                    target_row.citations_by_paper[doc_id] = []
+                                    continue
+                                doc = next(d for d in docs if d.id == doc_id)
+                                used = supporting_passages(val, [_passage(doc, c) for c in sources[doc_id]])
+                                if used is None:
+                                    warnings.append(f"Model text for {target_row.dimension} ({paper_titles[doc_id]}) {_UNSUPPORTED}.")
+                                    continue
+                                target_row.values_by_paper[doc_id] = val.strip()
+                                target_row.citations_by_paper[doc_id] = [
+                                    _citation_from_chunk(doc, sources[doc_id][i], val) for i in used
+                                ]
+                    if isinstance(parsed.get("synthesis"), str) and parsed["synthesis"].strip():
+                        everything = [_passage(d, c) for d in docs for c in sources[d.id]]
+                        cited = supporting_passages(parsed["synthesis"].strip(), everything)
+                        if cited is None:
+                            warnings.append(f"The model's synthesis {_UNSUPPORTED}.")
+                        else:
+                            synthesis = parsed["synthesis"].strip()
+                    used_provider = self._llm.name
+                    if "conflicts" not in parsed and parsed.get("disagreements"):
+                        text = str(parsed["disagreements"]).strip()
+                        everything = [_passage(d, c) for d in docs for c in sources[d.id]]
+                        if supporting_passages(text, everything) is None:
+                            text = "Unverified model statement, not supported by the cited passages: " + text
+                            warnings.append("The model's disagreement text could not be verified.")
+                        disagreements = text
+                        status = "llm_reported_unverified"
+                    if "conflicts" in parsed:
+                        validated = ev.validate_conflicts(parsed.get("conflicts"), llm_passages)
+                        if validated.kept:
+                            for item in validated.kept:
+                                conflicts.append(
+                                    ConflictItem(
+                                        kind="llm_validated",
+                                        paper_ids=[item["paper_a"], item["paper_b"]],
+                                        description=f"Reported by the model; quotes found in the papers. A: \"{item['evidence_a']}\" / B: \"{item['evidence_b']}\"",
+                                    )
+                                )
+                            status = "llm_conflicts_found"
+                            disagreements = (
+                                "Conflicts reported by the model. The quotes were found in the papers; "
+                                "whether they really conflict was not verified."
+                            )
+                        elif status == "not_assessed" and isinstance(parsed.get("conflicts"), list) and not parsed["conflicts"] and validated.dropped == 0:
+                            status = "llm_none_found"
+                            disagreements = (
+                                "The language model found no conflicting findings in the excerpts it examined "
+                                "(limited to the retrieved passages; absence of conflict is not guaranteed)."
+                            )
+            except LLMProviderError:
+                logger.warning("LLM comparison failed; using extractive comparison table.")
+                warnings.append("The language model request failed; this is the extractive comparison.")
+
+        return ComparisonResult(
+            paper_ids=unique_ids,
+            paper_titles=paper_titles,
+            rows=rows,
+            synthesis=synthesis,
+            disagreements=disagreements,
+            provider=used_provider,
+            disagreement_status=status,
+            conflicts=conflicts,
+            warnings=warnings,
+        )

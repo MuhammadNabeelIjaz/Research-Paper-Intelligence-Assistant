@@ -24,3 +24,19 @@ Rules:
 - Ground every claim in the supplied text and include page citations like [p. 2].
 - If a field is not supported by the passages, set its value to "Not found in paper".
 - Never guess or fabricate details."""
+
+COMPARISON_SYSTEM_PROMPT = """You are an academic research comparator. Compare the selected papers strictly using the provided passages.
+Return valid JSON with exact keys:
+- rows: list of {"dimension": str, "values": {doc_id: str}}
+- synthesis: str
+- conflicts: list of {"paper_a": doc_id, "paper_b": doc_id, "claim": str, "evidence_a": str, "evidence_b": str}
+- disagreements: str
+
+Dimensions must cover: Objectives, Methods, Datasets, Evaluation Metrics, Key Findings, Limitations.
+Rules:
+- Include citations like [Title, p. X] for every paper-specific point.
+- Use "Not specified" when a paper does not report a requested detail.
+- "conflicts" lists every pair of findings that contradict each other. evidence_a and evidence_b MUST be exact
+  verbatim quotes (at least 12 characters) copied from the passages of paper_a and paper_b respectively; entries whose
+  quotes are not found in the passages are discarded. Use an empty list only if you examined the passages and found none.
+- "disagreements" is a short human-readable summary of the conflicts, or a statement that none were found in the passages examined."""

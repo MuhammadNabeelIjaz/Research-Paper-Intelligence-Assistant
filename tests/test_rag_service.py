@@ -1,15 +1,18 @@
-"""Unit and integration tests for RAG Q&A and structured summaries."""
+"""Unit and integration tests for RAG Q&A, structured summaries, and paper comparison."""
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
 
+import pytest
+
 from research_assistant.chunking import ChunkRepository, ChunkingService
 from research_assistant.database import DatabaseManager
 from research_assistant.documents import DocumentRepository, DocumentService
 from research_assistant.rag import (
     GroundedExtractiveFallbackProvider,
+    InsufficientPapersError,
     LLMProviderError,
     RAGService,
     create_llm_provider,
@@ -130,6 +133,82 @@ def test_structured_summary_marks_missing_fields_honestly(tmp_path: Path) -> Non
     assert summary.method != "Not found in paper"
     assert len(summary.citations["method"]) == 1
     assert summary.citations["method"][0].page_start == 1
+
+
+def test_compare_papers_requires_two_and_produces_cited_table(tmp_path: Path) -> None:
+    """Verify multi-paper comparison enforces >=2 papers and produces cited rows."""
+    llm_json = json.dumps(
+        {
+            "synthesis": "Paper A focuses on transformers while Paper B uses graph networks.",
+            "disagreements": "Paper A reports higher accuracy on text [Paper A, p. 1] whereas Paper B targets graphs [Paper B, p. 1].",
+        }
+    )
+    doc_service, search_service, rag_service = _setup(tmp_path, llm=_FakeLLM(llm_json))
+
+    p1 = doc_service.upload_pdf(
+        "paper_a.pdf",
+        build_pdf_bytes(
+            pages=["Objective: sequence modeling. Method: transformer model. Metric: accuracy 90%."],
+            title="Paper A",
+        ),
+    ).document
+    p2 = doc_service.upload_pdf(
+        "paper_b.pdf",
+        build_pdf_bytes(
+            pages=["Objective: node classification. Method: graph algorithm. Dataset: Cora benchmark."],
+            title="Paper B",
+        ),
+    ).document
+    search_service.index_document(p1.id)
+    search_service.index_document(p2.id)
+
+    with pytest.raises(InsufficientPapersError):
+        rag_service.compare_papers([p1.id])
+
+    comp = rag_service.compare_papers([p1.id, p2.id])
+    assert len(comp.rows) == 6
+    dims = {r.dimension: r for r in comp.rows}
+    assert dims["Datasets"].values_by_paper[p1.id] == "Not specified"
+    assert "Cora" in dims["Datasets"].values_by_paper[p2.id]
+    assert len(dims["Datasets"].citations_by_paper[p2.id]) == 1
+    assert "Paper A" in comp.disagreements
+
+
+def test_compare_papers_applies_llm_rows_and_keeps_missing(tmp_path: Path) -> None:
+    """Verify compare_papers updates table cells from LLM JSON rows while keeping citations."""
+    doc_service, search_service, rag_service = _setup(tmp_path)
+    p1 = doc_service.upload_pdf(
+        "paper_a.pdf",
+        build_pdf_bytes(pages=["Objective: sequence modeling. Method: transformer."], title="Paper A"),
+    ).document
+    p2 = doc_service.upload_pdf(
+        "paper_b.pdf",
+        build_pdf_bytes(pages=["Objective: graph learning. Method: GNN."], title="Paper B"),
+    ).document
+    search_service.index_document(p1.id)
+    search_service.index_document(p2.id)
+
+    llm_json = json.dumps(
+        {
+            "rows": [
+                {
+                    "dimension": "Methods",
+                    "values": {
+                        p1.id: "Uses a transformer [Paper A, p. 1].",
+                        p2.id: "Uses a GNN [Paper B, p. 1].",
+                    },
+                }
+            ],
+            "synthesis": "Both papers use neural architectures.",
+            "disagreements": "No direct disagreements observed.",
+        }
+    )
+    rag_service._llm = _FakeLLM(llm_json)
+    comp = rag_service.compare_papers([p1.id, p2.id])
+    dims = {r.dimension: r for r in comp.rows}
+    assert dims["Methods"].values_by_paper[p1.id] == "Uses a transformer [Paper A, p. 1]."
+    assert dims["Methods"].values_by_paper[p2.id] == "Uses a GNN [Paper B, p. 1]."
+    assert dims["Datasets"].values_by_paper[p1.id] == "Not specified"
 
 
 def test_summarize_paper_includes_late_chunks_on_long_papers(tmp_path: Path) -> None:
