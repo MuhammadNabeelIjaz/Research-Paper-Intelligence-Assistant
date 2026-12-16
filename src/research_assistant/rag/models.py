@@ -29,3 +29,22 @@ class RAGAnswer:
     provider: str
     used_fallback_mode: bool = False
     warnings: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class StructuredSummary:
+    """Structured summary of a single research paper with evidence citations."""
+
+    document_id: str
+    title: str | None
+    authors: str | None
+    year: int | None
+    research_problem: str
+    objective: str
+    method: str
+    dataset: str
+    key_findings: str
+    limitations: str
+    citations: dict[str, list[Citation]] = field(default_factory=dict)
+    provider: str = "extractive"
+    warnings: list[str] = field(default_factory=list)

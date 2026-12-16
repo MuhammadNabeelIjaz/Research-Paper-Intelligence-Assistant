@@ -15,6 +15,7 @@ from research_assistant.rag.llm import (
 from research_assistant.rag.models import (
     Citation,
     RAGAnswer,
+    StructuredSummary,
 )
 from research_assistant.rag.service import RAGService
 
@@ -29,5 +30,6 @@ __all__ = [
     "RAGAnswer",
     "RAGError",
     "RAGService",
+    "StructuredSummary",
     "create_llm_provider",
 ]

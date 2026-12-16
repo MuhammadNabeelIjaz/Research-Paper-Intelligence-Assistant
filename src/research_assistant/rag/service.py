@@ -1,12 +1,17 @@
-"""RAG question answering with page citations."""
+"""RAG question answering and structured paper summaries."""
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 from collections.abc import Sequence
 
+from research_assistant.chunking.exceptions import DocumentNotReadyError
+from research_assistant.chunking.models import DocumentChunk
 from research_assistant.chunking.service import ChunkingService
+from research_assistant.documents.exceptions import DocumentNotFoundError
+from research_assistant.documents.models import Document, DocumentStatus
 from research_assistant.documents.repository import DocumentRepository
 from research_assistant.rag.exceptions import LLMProviderError
 from research_assistant.rag.llm import GroundedExtractiveFallbackProvider, LLMProvider
@@ -15,17 +20,33 @@ from research_assistant.rag.grounding import Passage, supporting_passages
 from research_assistant.rag.models import (
     Citation,
     RAGAnswer,
+    StructuredSummary,
 )
 from research_assistant.rag.prompts import (
     QA_SYSTEM_PROMPT,
+    SUMMARY_SYSTEM_PROMPT,
 )
 from research_assistant.search.models import SearchResult
 from research_assistant.search.service import SearchService
 
 logger = logging.getLogger(__name__)
 
+_SUMMARY_FIELDS: tuple[str, ...] = (
+    "research_problem",
+    "objective",
+    "method",
+    "dataset",
+    "key_findings",
+    "limitations",
+)
+
 
 _UNSUPPORTED = "was not supported by the passages it cited, so extracted text is shown instead"
+_MISSING = ("Not found in paper", "Not specified")
+
+
+def _passage(doc: Document, chunk: DocumentChunk) -> Passage:
+    return Passage(chunk.text, chunk.page_start, chunk.page_end, (doc.title or "", doc.filename))
 
 
 def _excerpt(text: str, focus: str = "", max_len: int = 240) -> str:
@@ -71,12 +92,42 @@ def _citation_from_search(hit: SearchResult, focus: str = "") -> Citation:
     )
 
 
+def _citation_from_chunk(doc: Document, chunk: DocumentChunk, focus: str = "") -> Citation:
+    return Citation(
+        document_id=doc.id,
+        paper_title=doc.title,
+        filename=doc.filename,
+        page_start=chunk.page_start,
+        page_end=chunk.page_end,
+        section=chunk.section,
+        excerpt=_excerpt(chunk.text, focus),
+    )
+
+
 def _format_page_label(page_start: int, page_end: int) -> str:
     return f"p. {page_start}" if page_start == page_end else f"pp. {page_start}-{page_end}"
 
 
+def _extract_json_object(raw: str) -> dict | None:
+    cleaned = raw.strip()
+    if cleaned.startswith("```"):
+        cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", cleaned, flags=re.DOTALL).strip()
+    try:
+        parsed = json.loads(cleaned)
+        return parsed if isinstance(parsed, dict) else None
+    except json.JSONDecodeError:
+        match = re.search(r"\{.*\}", cleaned, flags=re.DOTALL)
+        if not match:
+            return None
+        try:
+            parsed = json.loads(match.group(0))
+            return parsed if isinstance(parsed, dict) else None
+        except json.JSONDecodeError:
+            return None
+
+
 class RAGService:
-    """Grounded question answering over indexed papers."""
+    """Grounded Q&A and structured summarization service."""
 
     def __init__(
         self,
@@ -89,6 +140,16 @@ class RAGService:
         self._chunking = chunking_service
         self._search = search_service
         self._llm = llm_provider
+
+    def _require_ready_doc(self, document_id: str) -> Document:
+        doc = self._doc_repo.get_by_id(document_id)
+        if doc is None:
+            raise DocumentNotFoundError(f"Document '{document_id}' was not found.")
+        if doc.status != DocumentStatus.READY:
+            raise DocumentNotReadyError(
+                f"Document '{document_id}' is not READY (status={doc.status.value})."
+            )
+        return doc
 
     def answer_question(
         self,
@@ -205,3 +266,96 @@ class RAGService:
             snippet = ev.best_sentences(hit.text, terms) if terms else _excerpt(hit.text, max_len=220)
             lines.append(f"- {snippet} [{label}, {pages}]")
         return "\n".join(lines)
+
+    def summarize_paper(self, document_id: str) -> StructuredSummary:
+        """Generate a structured summary with per-field citations and honest missing markers."""
+        doc = self._require_ready_doc(document_id)
+        chunks = self._chunking.get_chunks(document_id)
+        if not chunks:
+            chunks = self._chunking.chunk_document(document_id).chunks
+
+        field_values, field_citations, selected = self._extractive_summary(doc, chunks)
+        used_provider = "extractive-fallback"
+        warnings: list[str] = []
+
+        if not isinstance(self._llm, GroundedExtractiveFallbackProvider) and chunks:
+            # Opening chunks plus the best-evidence chunk per field.
+            chosen: dict[int, DocumentChunk] = {c.chunk_index: c for c in chunks[:3]}
+            for fe in selected.values():
+                chosen[fe.chunk.chunk_index] = fe.chunk
+            selected_chunks = [chosen[k] for k in sorted(chosen)]
+
+            context = "\n\n".join(
+                f"[{_format_page_label(c.page_start, c.page_end)}"
+                f"{f', {c.section}' if c.section else ''}] {c.text}"
+                for c in selected_chunks
+            )
+            try:
+                raw = self._llm.generate(
+                    SUMMARY_SYSTEM_PROMPT,
+                    f"Paper: {doc.title or doc.filename}\n\nPassages:\n{context}",
+                )
+                parsed = _extract_json_object(raw)
+                if parsed:
+                    passages = [_passage(doc, c) for c in selected_chunks]
+                    rejected, omitted = [], []
+                    for key in _SUMMARY_FIELDS:
+                        val = parsed.get(key)
+                        val = val.strip() if isinstance(val, str) else ""
+                        if val.rstrip(".") in _MISSING:
+                            field_values[key], field_citations[key] = val.rstrip("."), []
+                        elif val:
+                            used = supporting_passages(val, passages)
+                            if used is None:
+                                rejected.append(key)
+                                continue
+                            field_values[key] = val
+                            field_citations[key] = [_citation_from_chunk(doc, selected_chunks[i], val) for i in used]
+                        else:
+                            omitted.append(key)
+                            continue
+                        used_provider = self._llm.name
+                    if rejected:
+                        warnings.append(f"Model text for {', '.join(rejected)} {_UNSUPPORTED}.")
+                    if omitted:
+                        warnings.append(f"The model gave no usable value for {', '.join(omitted)}; extracted text is shown.")
+                else:
+                    warnings.append("The model's reply could not be read; this is the extractive summary.")
+            except LLMProviderError:
+                warnings.append("The language model request failed; this is the extractive summary.")
+                logger.warning("LLM summary failed; using extractive summary for '%s'.", document_id)
+
+        return StructuredSummary(
+            document_id=doc.id,
+            title=doc.title,
+            authors=doc.authors,
+            year=doc.year,
+            research_problem=field_values["research_problem"],
+            objective=field_values["objective"],
+            method=field_values["method"],
+            dataset=field_values["dataset"],
+            key_findings=field_values["key_findings"],
+            limitations=field_values["limitations"],
+            citations=field_citations,
+            provider=used_provider,
+            warnings=warnings,
+        )
+
+    @staticmethod
+    def _extractive_summary(
+        doc: Document, chunks: Sequence[DocumentChunk]
+    ) -> tuple[dict[str, str], dict[str, list[Citation]], dict[str, ev.FieldEvidence]]:
+        values: dict[str, str] = {}
+        citations: dict[str, list[Citation]] = {}
+        selected: dict[str, ev.FieldEvidence] = {}
+        for field_name in _SUMMARY_FIELDS:
+            fe = ev.select_field_evidence(chunks, field_name)
+            if fe is not None:
+                pages = _format_page_label(fe.chunk.page_start, fe.chunk.page_end)
+                values[field_name] = f"{fe.text} [{pages}]"
+                citations[field_name] = [_citation_from_chunk(doc, fe.chunk, fe.text)]
+                selected[field_name] = fe
+            else:
+                values[field_name] = "Not found in paper"
+                citations[field_name] = []
+        return values, citations, selected

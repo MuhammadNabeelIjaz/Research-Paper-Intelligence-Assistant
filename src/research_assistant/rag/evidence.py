@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+
+from research_assistant.chunking.models import DocumentChunk
 
 # --------------------------------------------------------------------------------------------
 # Tokenisation
@@ -93,3 +96,214 @@ def best_sentences(text: str, terms: Sequence[str], *, max_sentences: int = 3, m
     ordered = [s for _, _, s in sorted(top, key=lambda x: -x[1])]
     out = " ".join(" ".join(s.split()) for s in ordered)
     return out if len(out) <= max_chars else out[: max_chars - 3].rstrip() + "..."
+
+
+# --------------------------------------------------------------------------------------------
+# F7: field evidence selection (summary fields and comparison dimensions)
+# --------------------------------------------------------------------------------------------
+@dataclass(frozen=True)
+class FieldSpec:
+    sections: re.Pattern[str]
+    cues: tuple[re.Pattern[str], ...]
+    numeric_bonus: bool = False
+    fallback_to_abstract: bool = False
+
+
+def _rx(*patterns: str) -> tuple[re.Pattern[str], ...]:
+    return tuple(re.compile(p, re.IGNORECASE) for p in patterns)
+
+
+FIELD_SPECS: dict[str, FieldSpec] = {
+    "research_problem": FieldSpec(
+        re.compile(r"abstract|introduction|motivation|background|problem", re.I),
+        _rx(r"\bproblem\b", r"\bchallenge", r"\bhowever\b", r"\bremains?\b", r"\blimited\b", r"\bexisting\b",
+            r"\black", r"\bdifficult", r"\bobstacle", r"\bstruggle", r"\bunsolved|open problem", r"\bgap\b",
+            r"\binconsistent", r"\bhard to\b", r"\bnot (?:well )?understood", r"\bmiss(?:es|ed)?\b", r"\binconsistently\b"),
+        fallback_to_abstract=True,
+    ),
+    "objective": FieldSpec(
+        re.compile(r"abstract|introduction|motivation|goal|objective", re.I),
+        _rx(r"\bwe (?:aim|propose|present|study|investigate|introduce|test|measure|examine|evaluate|describe|ask|repeat|explore|develop|track)\b",
+            r"\bour (?:objective|goal|aim|purpose|contribution)", r"\bthe (?:goal|aim|objective|purpose) of\b",
+            r"\bthis (?:paper|work|study|note|report)\b", r"\bto (?:measure|test|determine|investigate|evaluate) whether\b"),
+        fallback_to_abstract=True,
+    ),
+    "method": FieldSpec(
+        re.compile(r"method|approach|model|architecture|design|setup|implementation|system|procedure|protocol", re.I),
+        _rx(r"\bwe (?:use|train|implement|apply|adopt|employ|build|compute|replace|stack)\b", r"\bconsists? of\b",
+            r"\barchitecture\b", r"\balgorithm\b", r"\bprocedure\b", r"\bis (?:composed|trained|computed|defined) \w*",
+            r"\bcompress|\bencode|\bstacks?\b", r"\bproposed (?:pattern|scheme|approach|method|model|algorithm)\b", r"\bour (?:model|method|approach|system)\b", r"\bmethod(?:ology)?\b"),
+    ),
+    "dataset": FieldSpec(
+        re.compile(r"experiment|data|evaluation|setup|benchmark|corpus", re.I),
+        _rx(r"\bdata ?sets?\b", r"\bcorpus\b", r"\bbenchmark\b", r"\btrained on\b", r"\bevaluated on\b", r"\btest set\b",
+            r"\btraining (?:set|data)\b", r"\btested on\b", r"\bcollection of\b", r"\bsplit\b", r"\bsamples?\b", r"\bexamples\b", r"\bsentence pairs\b"),
+        numeric_bonus=True,
+    ),
+    "evaluation_metrics": FieldSpec(
+        re.compile(r"evaluation|experiment|result|metric", re.I),
+        _rx(r"\bmetrics?\b", r"\baccuracy\b", r"\bf1\b", r"\bbleu\b", r"\brmse\b|\bmae\b|\bmse\b", r"\bprecision\b|\brecall\b",
+            r"\bperplexity\b", r"\bexact match\b", r"\blatency\b", r"\bscore\b", r"\bmeasured (?:by|using|in)\b"),
+        numeric_bonus=True,
+    ),
+    "key_findings": FieldSpec(
+        re.compile(r"result|finding|conclusion|evaluation|discussion|abstract|summary", re.I),
+        _rx(r"\bachiev", r"\boutperform", r"\bimprov", r"\bredu(?:ce|ces|ced|ction)\b", r"\blower(?:s|ed)?\b(?![- ]case)", r"\bincreas",
+            r"\bwe (?:find|found|observe|show|conclude)\b", r"\bresults? (?:show|indicate|suggest|demonstrate)\b", r"\breach(?:es|ed)?\b",
+            r"\byield", r"\bdegrad", r"\bnew state[- ]of[- ]the[- ]art\b"),
+        numeric_bonus=True,
+    ),
+    "limitations": FieldSpec(
+        re.compile(r"limitation|discussion|conclusion|future|threat|caveat", re.I),
+        _rx(r"\blimitations?\b", r"\bcaveat", r"\bweakness", r"\bdrawback", r"\bconstraint",
+            r"\bcannot\b|\bdid not\b|\bdoes not\b|\bnot (?:been )?(?:tested|evaluated|studied|explored)\b",
+            r"\bonly (?:evaluated|tested|on|one|a single|three|two)\b", r"\bleft for future\b", r"\bunclear\b|\bremains to be\b"),
+    ),
+}
+
+_NEGATED_DATASET_RE = re.compile(r"(?i)\b(?:no|not|without|neither|nor|never)\b[^.]{0,40}\b(?:data ?sets?|corpus|benchmark|data)\b")
+_PRIOR_WORK_COMPARE_RE = re.compile(r"(?i)\b(?:shares? (?:some )?similarit(?:y|ies) with|similar to (?:prior|previous|existing)|in contrast to (?:prior|previous))\b")
+_NOISE_RE = re.compile(r"(?i)[\w.+-]+@[\w-]+\.\w|[})]\s*@|\b(?:university|institute|google|brain|research|department|laborator(?:y|ies)|inc\.)\b.*\b(?:university|institute|google|brain|research|department|laborator(?:y|ies)|inc\.)\b")
+_CAPTION_RE = re.compile(r"(?i)^\s*(?:figure|fig\.|table|algorithm)\s+\d+")
+_ARTICLE_STOP = 22  # characters below which a sentence is never evidence
+
+
+@dataclass(frozen=True)
+class FieldEvidence:
+    text: str
+    chunk: DocumentChunk
+    score: float
+    page_label: str = ""
+
+
+def _eligible(chunks: Iterable[DocumentChunk]) -> list[DocumentChunk]:
+    return [c for c in chunks if len(c.text.strip()) >= 80]
+
+
+def _sentences(chunk: DocumentChunk) -> list[str]:
+    body = chunk.text
+    return [s.strip() for s in _SENT_SPLIT_RE.split(body) if s and len(s.strip()) >= _ARTICLE_STOP]
+
+
+# D9-06/D9-07: a heading that names the field is evidence in itself; some sections never describe this paper.
+def _heading(words: str) -> re.Pattern[str]:
+    return re.compile(rf"(?i)^\W*(?:[\divx]+(?:\.\d+)*\.?\s+)?(?:our\s+|proposed\s+)?(?:{words})\b")
+
+
+_NAMING_HEADINGS = {
+    "research_problem": _heading(r"problem|motivation|background"),
+    "objective": _heading(r"aim|objective|goal"),
+    "method": _heading(r"method|approach|model architecture|architecture"),
+    "dataset": _heading(r"data\b|dataset|corpus|benchmark"),
+    "evaluation_metrics": _heading(r"evaluation metrics?|metrics?"),
+    "key_findings": _heading(r"results?|findings?"),
+    "limitations": _heading(r"limitations?|caveats?|threats to validity"),
+}
+_EXCLUDED_SECTIONS = {
+    "method": re.compile(r"(?i)related work|prior work|background"),
+    "limitations": re.compile(r"(?i)related work|prior work|background|introduction|abstract"),
+}
+_PROSE_FIELDS = frozenset({"research_problem", "objective", "method", "limitations"})
+
+
+def _without_heading(sentence: str, section: str | None) -> str:
+    if section and sentence.startswith(section):
+        return sentence[len(section) :].strip()
+    return sentence
+
+
+def _opening_paragraph(chunk: DocumentChunk) -> str:
+    """The first paragraph after this chunk's section heading, if the heading is in the chunk."""
+    start = chunk.text.find(chunk.section) if chunk.section else -1
+    if start < 0:
+        return ""
+    return chunk.text[start + len(chunk.section) :].lstrip().split("\n\n")[0]
+
+
+def select_field_evidence(
+    chunks: Sequence[DocumentChunk],
+    field_key: str,
+    *,
+    focus_tokens: Iterable[str] = (),
+    max_sentences: int = 2,
+    max_chars: int = 320,
+) -> FieldEvidence | None:
+    """Return the best evidence (1-2 sentences of one chunk) for a field, or None when nothing qualifies.
+
+    ``None`` is the only route to "Not found"/"Not specified": a field is never filled by the first
+    chunk of a tie, nor by author blocks, captions or reference lists.
+    """
+    spec = FIELD_SPECS[field_key]
+    focus = {stem(t) for t in focus_tokens if t}
+    best: tuple[float, DocumentChunk, list[tuple[float, int, str]]] | None = None
+    excluded = _EXCLUDED_SECTIONS.get(field_key)
+    for chunk in _eligible(chunks):
+        if excluded and chunk.section and excluded.search(chunk.section):
+            continue
+        named = bool(chunk.section and _NAMING_HEADINGS[field_key].search(chunk.section))
+        if named and field_key == "limitations":
+            max_sentences, max_chars = max(max_sentences, 4), max(max_chars, 600)
+        sec_match = bool(chunk.section and spec.sections.search(chunk.section))
+        scored: list[tuple[float, int, str]] = []
+        opening = _opening_paragraph(chunk) if named else ""
+        for idx, raw_sent in enumerate(_sentences(chunk)):
+            sent = _without_heading(raw_sent, chunk.section)
+            if len(sent) < _ARTICLE_STOP or (field_key in _PROSE_FIELDS and not re.search(r"[.!?:]\W*(?:\[\d+\])?$", sent)):
+                continue
+            if _NOISE_RE.search(sent) or _CAPTION_RE.match(sent):
+                continue
+            if field_key == "dataset" and _NEGATED_DATASET_RE.search(sent):
+                continue
+            if field_key == "method" and _PRIOR_WORK_COMPARE_RE.search(sent):
+                continue
+            cue_hits = sum(1 for rx in spec.cues if rx.search(sent))
+            focus_hits = len(focus & set(tokens(sent))) if focus else 0
+            if cue_hits == 0 and sent not in opening:
+                continue
+            # Bare negation cues (e.g., "does not") outside limitation/discussion/conclusion sections
+            # describe technical behavior rather than paper limitations (D9-06).
+            if field_key == "limitations" and not sec_match and not re.search(
+                r"(?i)\b(?:limitations?|caveat|weakness|drawback|constraint|only (?:evaluated|tested)|not (?:been )?(?:tested|evaluated|studied|explored)|unclear|remains to be|left for future)\b",
+                sent,
+            ):
+                continue
+            # D9-08: the focus only breaks ties; it never makes a sentence evidence for a field.
+            score = 2.0 * cue_hits + 0.1 * min(focus_hits, 4)
+            if spec.numeric_bonus and re.search(r"\d", sent):
+                score += 2.5 if field_key in ("evaluation_metrics", "key_findings") else 1.0
+            if sec_match:
+                score += 2.0
+            if named:
+                score += 4.0
+            if chunk.page_start == 1 and chunk.chunk_index < 3:
+                score += 0.5  # tie-break prior: abstract/intro material is more representative
+            scored.append((score, idx, sent))
+        if not scored:
+            continue
+        top = sorted(scored, key=lambda x: (-x[0], x[1]))[:max_sentences]
+        chunk_score = top[0][0] + 0.25 * sum(s for s, _, _ in top[1:])
+        # strict '>' keeps the earliest chunk on exact ties (deterministic)
+        if best is None or chunk_score > best[0]:
+            best = (chunk_score, chunk, top)
+            best_chars = max_chars
+    if best is None:
+        if spec.fallback_to_abstract:
+            for chunk in _eligible(chunks):
+                if chunk.section and re.search(r"abstract", chunk.section, re.I):
+                    sents = [
+                        _without_heading(s, chunk.section)
+                        for s in _sentences(chunk)
+                        if not _NOISE_RE.search(s) and re.search(r"[.!?]$", s)  # not a title or author line
+                    ]
+                    if sents:
+                        text = " ".join(sents[:2])
+                        return FieldEvidence(_clip(text, max_chars), chunk, 0.5)
+        return None
+    score, chunk, top = best
+    ordered = [s for _, _, s in sorted(top, key=lambda x: x[1])]
+    return FieldEvidence(_clip(" ".join(" ".join(s.split()) for s in ordered), best_chars), chunk, score)
+
+
+def _clip(text: str, max_chars: int) -> str:
+    text = " ".join(text.split())
+    return text if len(text) <= max_chars else text[: max_chars - 3].rstrip() + "..."

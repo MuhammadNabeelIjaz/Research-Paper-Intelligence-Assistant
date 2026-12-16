@@ -1,7 +1,8 @@
-"""Unit and integration tests for RAG Q&A."""
+"""Unit and integration tests for RAG Q&A and structured summaries."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from research_assistant.chunking import ChunkRepository, ChunkingService
@@ -105,3 +106,63 @@ def test_rag_qa_llm_and_graceful_fallback(tmp_path: Path) -> None:
     assert res_fallback.used_fallback_mode is True
     assert res_fallback.has_sufficient_evidence is True
     assert len(res_fallback.citations) >= 1
+
+
+def test_structured_summary_marks_missing_fields_honestly(tmp_path: Path) -> None:
+    """Verify structured summary extracts present fields with citations and marks missing ones."""
+    doc_service, _, rag_service = _setup(tmp_path)
+    pdf = build_pdf_bytes(
+        pages=[
+            "Our objective is to propose a lightweight neural method for document indexing.\n"
+            "Dataset: evaluated on the SciFact benchmark corpus.\n"
+            "Results show 12% improvement in retrieval accuracy."
+        ],
+        title="Lightweight Indexing",
+        author="Ada Lovelace",
+    )
+    doc = doc_service.upload_pdf("lightweight.pdf", pdf).document
+
+    summary = rag_service.summarize_paper(doc.id)
+
+    assert summary.title == "Lightweight Indexing"
+    assert summary.authors == "Ada Lovelace"
+    assert "Not found in paper" in summary.limitations
+    assert summary.method != "Not found in paper"
+    assert len(summary.citations["method"]) == 1
+    assert summary.citations["method"][0].page_start == 1
+
+
+def test_summarize_paper_includes_late_chunks_on_long_papers(tmp_path: Path) -> None:
+    """Verify summarize_paper passes late-paper limitation chunks to LLM even when chunks > 12."""
+    captured_prompts: list[str] = []
+
+    class _CapturingLLM:
+        @property
+        def name(self) -> str:
+            return "capturing"
+
+        def generate(self, system_prompt: str, user_prompt: str) -> str:
+            captured_prompts.append(user_prompt)
+            return json.dumps(
+                {
+                    "research_problem": "Long document QA [p. 1]",
+                    "objective": "Improve recall [p. 1]",
+                    "method": "Chunked retrieval [p. 2]",
+                    "dataset": "Not found in paper",
+                    "key_findings": "Higher accuracy [p. 14]",
+                    "limitations": "High latency on CPU [p. 15]",
+                }
+            )
+
+    doc_service, _, rag_service = _setup(tmp_path, llm=_CapturingLLM())
+    pages = [f"Filler content on page {i}." for i in range(1, 15)]
+    pages[0] = "Research problem: long document QA. Objective: improve recall."
+    pages[1] = "Method: chunked retrieval architecture."
+    pages[13] = "Results and findings: higher accuracy observed."
+    pages.append("Limitation and future work: high latency on CPU.")
+    doc = doc_service.upload_pdf("long.pdf", build_pdf_bytes(pages=pages, title="Long Paper")).document
+
+    summary = rag_service.summarize_paper(doc.id)
+    assert summary.limitations == "High latency on CPU [p. 15]"
+    assert len(captured_prompts) == 1
+    assert "high latency on CPU" in captured_prompts[0]
