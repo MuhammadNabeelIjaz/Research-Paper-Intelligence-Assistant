@@ -22,6 +22,10 @@ def clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "EMBEDDING_PROVIDER",
         "EMBEDDING_MODEL",
         "CHROMA_PERSIST_DIR",
+        "LLM_PROVIDER",
+        "LLM_MODEL",
+        "LLM_API_KEY",
+        "LLM_BASE_URL",
     ):
         monkeypatch.delenv(key, raising=False)
 

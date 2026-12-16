@@ -10,6 +10,7 @@ from dotenv import load_dotenv
 
 VALID_LOG_LEVELS = frozenset({"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"})
 VALID_EMBEDDING_PROVIDERS = frozenset({"local", "gemini", "hash"})
+VALID_LLM_PROVIDERS = frozenset({"auto", "gemini", "groq", "openrouter", "huggingface", "extractive"})
 
 
 @dataclass(frozen=True)
@@ -28,6 +29,10 @@ class Settings:
     chroma_persist_dir: Path = Path("data/chroma")
     embedding_provider: str = "local"
     embedding_model: str = "all-MiniLM-L6-v2"
+    llm_provider: str = "auto"
+    llm_model: str | None = None
+    llm_api_key: str | None = None
+    llm_base_url: str | None = None
 
     @property
     def max_pdf_size_bytes(self) -> int:
@@ -98,6 +103,14 @@ def get_settings(env_file: Path | str | None = None) -> Settings:
 
     embedding_model = os.getenv("EMBEDDING_MODEL", "all-MiniLM-L6-v2").strip() or "all-MiniLM-L6-v2"
 
+    llm_provider = os.getenv("LLM_PROVIDER", "auto").strip().lower()
+    if llm_provider not in VALID_LLM_PROVIDERS:
+        valid = ", ".join(sorted(VALID_LLM_PROVIDERS))
+        raise ValueError(f"Invalid LLM_PROVIDER '{llm_provider}'. Must be one of: {valid}.")
+
+    llm_model = os.getenv("LLM_MODEL", "").strip() or None
+    llm_api_key = os.getenv("LLM_API_KEY", "").strip() or None
+    llm_base_url = os.getenv("LLM_BASE_URL", "").strip() or None
     return Settings(
         app_name=app_name,
         app_env=app_env,
@@ -111,4 +124,8 @@ def get_settings(env_file: Path | str | None = None) -> Settings:
         chroma_persist_dir=chroma_persist_dir,
         embedding_provider=embedding_provider,
         embedding_model=embedding_model,
+        llm_provider=llm_provider,
+        llm_model=llm_model,
+        llm_api_key=llm_api_key,
+        llm_base_url=llm_base_url,
     )
