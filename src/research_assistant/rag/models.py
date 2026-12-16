@@ -29,3 +29,58 @@ class RAGAnswer:
     provider: str
     used_fallback_mode: bool = False
     warnings: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class StructuredSummary:
+    """Structured summary of a single research paper with evidence citations."""
+
+    document_id: str
+    title: str | None
+    authors: str | None
+    year: int | None
+    research_problem: str
+    objective: str
+    method: str
+    dataset: str
+    key_findings: str
+    limitations: str
+    citations: dict[str, list[Citation]] = field(default_factory=dict)
+    provider: str = "extractive"
+    warnings: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class PaperComparisonRow:
+    """One comparison dimension across selected papers with per-paper citations."""
+
+    dimension: str
+    values_by_paper: dict[str, str]
+    citations_by_paper: dict[str, list[Citation]] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class ConflictItem:
+    """A possible or reported conflict between papers, with the evidence it rests on."""
+
+    kind: str  # 'cross_reference_cue' (deterministic heuristic) | 'llm_validated'
+    paper_ids: list[str]
+    description: str
+    citations: list[Citation] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class ComparisonResult:
+    """Multi-paper comparison table, synthesis, and noted disagreements."""
+
+    paper_ids: list[str]
+    paper_titles: dict[str, str]
+    rows: list[PaperComparisonRow]
+    synthesis: str
+    disagreements: str
+    provider: str = "extractive"
+    # not_assessed | possible_conflicts | llm_conflicts_found | llm_none_found.
+    # "none found" is only ever reported for a validated LLM analysis, never by the extractive path.
+    disagreement_status: str = "not_assessed"
+    conflicts: list[ConflictItem] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)

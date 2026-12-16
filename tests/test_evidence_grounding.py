@@ -1,4 +1,5 @@
 """D9-01: model text must be supported by the passages it cites."""
+import json
 from pathlib import Path
 
 import pytest
@@ -55,3 +56,22 @@ def test_qa_replaces_invented_answer_with_extractive_text(tmp_path: Path):
     rag._llm = _FakeLLM("The method uses 99 layers [Imaginary Paper, p. 77].")
     result = rag.answer_question("Which method is a transformer?")
     assert result.used_fallback_mode and "99" not in result.answer and result.warnings
+
+
+def test_summary_and_compare_reject_invented_values(tmp_path: Path):
+    rag, ids = _library(tmp_path)
+    fields = ("research_problem", "objective", "method", "dataset", "key_findings", "limitations")
+    rag._llm = _FakeLLM(json.dumps({k: "Invented value [p. 99]" for k in fields}))
+    summary = rag.summarize_paper(ids[0])
+    assert all("Invented" not in getattr(summary, k) for k in fields)
+    assert summary.provider == "extractive-fallback" and summary.warnings
+
+    rag._llm = _FakeLLM(json.dumps({
+        "rows": [{"dimension": "Methods", "values": {ids[0]: "Invented method [p. 99]"}}],
+        "synthesis": "Both papers agree on 99 results.",
+        "conflicts": [],
+    }))
+    comparison = rag.compare_papers(ids)
+    methods = next(r for r in comparison.rows if r.dimension == "Methods")
+    assert "Invented" not in methods.values_by_paper[ids[0]]
+    assert "99" not in comparison.synthesis and len(comparison.warnings) == 2

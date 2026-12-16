@@ -9,3 +9,7 @@ class RAGError(Exception):
 
 class LLMProviderError(RAGError):
     """Raised when an LLM provider request fails or is misconfigured."""
+
+
+class InsufficientPapersError(RAGError, ValueError):
+    """Raised when fewer than two papers are selected for comparison."""
