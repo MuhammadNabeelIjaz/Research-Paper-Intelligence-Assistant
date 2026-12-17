@@ -8,6 +8,7 @@ import uuid
 from collections.abc import Sequence
 from pathlib import Path
 
+from research_assistant.documents import fingerprint as fp
 from research_assistant.documents.exceptions import (
     DocumentError,
     DocumentNotFoundError,
@@ -72,6 +73,58 @@ class DocumentService:
             logger.exception("Unexpected error processing document %s", doc_id)
             raise DocumentError("PDF processing failed.") from exc
 
+    # ---- F6: content fingerprint / near-duplicate handling -------------------------------------
+    def _fingerprint_document(self, doc_id: str) -> tuple[str | None, str | None, float | None]:
+        """Compute and persist fingerprint+sketch for doc_id.
+
+        Returns (exact_duplicate_of, near_duplicate_of, similarity). Exact means identical normalized text.
+        """
+        pages = self._repo.get_pages(doc_id)
+        texts = [p.text for p in pages]
+        fingerprint = fp.content_fingerprint(texts)
+        sketch, total = fp.build_sketch(texts)
+        raw_sketch = fp.dump_sketch(sketch, total)
+
+        self._backfill_fingerprints(exclude_id=doc_id)
+        exact = self._repo.get_by_fingerprint(fingerprint, exclude_id=doc_id)
+        near_id: str | None = None
+        best = 0.0
+        if exact is None:
+            for other in self._repo.list_all():
+                if other.id == doc_id or other.status != DocumentStatus.READY:
+                    continue
+                other_sketch = fp.load_sketch(other.shingle_sketch)
+                if other_sketch is None:
+                    continue
+                flagged, score = fp.is_near_duplicate((sketch, total), other_sketch)
+                if flagged and score > best:
+                    near_id, best = other.id, score
+        self._repo.set_fingerprint(
+            doc_id,
+            content_fingerprint=fingerprint,
+            shingle_sketch=raw_sketch,
+            possible_duplicate_of=(exact.id if exact else near_id),
+            duplicate_similarity=(1.0 if exact else (best if near_id else None)),
+        )
+        return (exact.id if exact else None), near_id, (best if near_id else None)
+
+    def _backfill_fingerprints(self, *, exclude_id: str) -> None:
+        """Fingerprint READY documents ingested before Stage 6 (lazy, one-off per document)."""
+        for other in self._repo.list_all():
+            if other.id == exclude_id or other.status != DocumentStatus.READY:
+                continue
+            if other.content_fingerprint and other.shingle_sketch:
+                continue
+            texts = [p.text for p in self._repo.get_pages(other.id)]
+            sketch, total = fp.build_sketch(texts)
+            self._repo.set_fingerprint(
+                other.id,
+                content_fingerprint=fp.content_fingerprint(texts),
+                shingle_sketch=fp.dump_sketch(sketch, total),
+                possible_duplicate_of=other.possible_duplicate_of,
+                duplicate_similarity=other.duplicate_similarity,
+            )
+
     def upload_pdf(self, filename: str, content: bytes) -> UploadResult:
         """Validate, deduplicate, store, and extract a single PDF."""
         safe_name = validate_pdf_bytes(content, filename, self._max_pdf_size_bytes)
@@ -80,7 +133,7 @@ class DocumentService:
         existing = self._repo.get_by_sha256(sha256)
         if existing is not None:
             logger.info("Duplicate PDF detected (sha256=%s, existing_id=%s)", sha256, existing.id)
-            return UploadResult(document=existing, is_duplicate=True)
+            return UploadResult(document=existing, is_duplicate=True, duplicate_kind="bytes")
 
         doc_id = str(uuid.uuid4())
         target_path = self._safe_storage_path(doc_id, safe_name)
@@ -109,7 +162,7 @@ class DocumentService:
                     sha256,
                     existing.id,
                 )
-                return UploadResult(document=existing, is_duplicate=True)
+                return UploadResult(document=existing, is_duplicate=True, duplicate_kind="bytes")
             raise
         except Exception:
             # Clean up orphaned file if database record creation fails.
@@ -118,7 +171,17 @@ class DocumentService:
 
         document = self._process_existing_file(doc_id, target_path)
         logger.info("Processed PDF '%s' (id=%s, pages=%s)", safe_name, doc_id, document.page_count)
-        return UploadResult(document=document, is_duplicate=False)
+        exact_of, near_of, _ = self._fingerprint_document(doc_id)
+        if exact_of is not None:
+            # Different bytes, identical text: block (keep the original), remove the new record and file.
+            original = self._repo.get_by_id(exact_of)
+            self._repo.delete_document(doc_id)
+            self._remove_file_quietly(target_path)
+            logger.info("Exact-content duplicate of %s blocked (new id %s discarded)", exact_of, doc_id)
+            assert original is not None
+            return UploadResult(document=original, is_duplicate=True, duplicate_kind="content")
+        document = self._repo.get_by_id(doc_id) or document
+        return UploadResult(document=document, is_duplicate=False, possible_duplicate_of=near_of)
 
     def upload_pdfs(self, files: Sequence[tuple[str, bytes]]) -> BatchUploadResult:
         """Upload multiple PDFs; failures on individual files do not stop the batch."""
@@ -132,6 +195,8 @@ class DocumentService:
                         success=True,
                         document=result.document,
                         is_duplicate=result.is_duplicate,
+                        duplicate_kind=result.duplicate_kind,
+                        possible_duplicate_of=result.possible_duplicate_of,
                     )
                 )
             except DocumentError as exc:
@@ -188,7 +253,9 @@ class DocumentService:
                 error_message="Stored PDF file is missing.",
             )
             raise DocumentStorageError("Stored PDF file is missing.")
-        return self._process_existing_file(doc_id, file_path)
+        document = self._process_existing_file(doc_id, file_path)
+        self._fingerprint_document(doc_id)
+        return self._repo.get_by_id(doc_id) or document
 
     @staticmethod
     def _remove_file_quietly(path: Path) -> None:

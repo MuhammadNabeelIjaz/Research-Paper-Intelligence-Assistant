@@ -34,6 +34,8 @@ class DocumentResponse(BaseModel):
     title_source: str | None = None
     authors_source: str | None = None
     year_source: str | None = None
+    possible_duplicate_of: str | None = None
+    duplicate_similarity: float | None = None
 
 
 class DocumentPageResponse(BaseModel):
@@ -48,6 +50,8 @@ class UploadItemResponse(BaseModel):
     success: bool
     is_duplicate: bool = False
     indexed_chunks: int = 0
+    duplicate_kind: str | None = None
+    possible_duplicate_of: str | None = None
     index_state: str | None = None
     index_error: str | None = None
     document: DocumentResponse | None = None
@@ -97,6 +101,7 @@ class SearchResultResponse(BaseModel):
     section: str | None
     text: str
     score: float
+    also_in_documents: list[str] = []
 
 
 class SearchResponse(BaseModel):

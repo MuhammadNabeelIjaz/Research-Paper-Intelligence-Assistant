@@ -25,6 +25,8 @@ from research_assistant.search.exceptions import DocumentNotIndexedError
 from tests.conftest import build_pdf_bytes
 from tests.test_rag_service import _setup
 
+LONG_A = "\n".join(f"alpha{i} beta{i} gamma{i} delta{i}." for i in range(40))  # one line per sentence (PDF text is not wrapped)
+
 
 # ----------------------------------------------------------------------------- step 0: migrations
 def test_migration_upgrades_legacy_database_and_is_idempotent(tmp_path: Path) -> None:
@@ -119,6 +121,42 @@ def test_refresh_metadata_updates_without_touching_chunks(tmp_path: Path) -> Non
     refreshed = doc_service.refresh_metadata(doc.id)
     assert refreshed.title == "Trees" and refreshed.title_source == "pdf_metadata"
     assert search_service.refresh_vector_metadata(doc.id) > 0
+
+
+# ----------------------------------------------------------------------------- F6 duplicates
+def test_exact_content_duplicate_with_different_bytes_is_blocked(tmp_path: Path) -> None:
+    doc_service, _, _ = _setup(tmp_path)
+    first = doc_service.upload_pdf("a.pdf", build_pdf_bytes(pages=[LONG_A], title="Original")).document
+    second = doc_service.upload_pdf("b.pdf", build_pdf_bytes(pages=[LONG_A], title="Renamed copy"))
+    assert second.is_duplicate and second.duplicate_kind == "content"
+    assert second.document.id == first.id
+    assert len(doc_service.list_documents()) == 1
+    assert len(list((tmp_path / "pdfs").glob("*.pdf"))) == 1  # discarded file removed
+
+
+def test_near_duplicate_is_flagged_not_blocked_and_hits_are_collapsed(tmp_path: Path) -> None:
+    doc_service, search_service, _ = _setup(tmp_path)
+    base = doc_service.upload_pdf("a.pdf", build_pdf_bytes(pages=[LONG_A], title="A")).document
+    near = doc_service.upload_pdf("b.pdf", build_pdf_bytes(pages=[LONG_A + "\nepsilon zeta eta theta iota kappa."], title="B"))
+    assert not near.is_duplicate
+    assert near.possible_duplicate_of == base.id
+    assert doc_service.get_document(near.document.id).duplicate_similarity >= 0.8
+    unrelated = doc_service.upload_pdf("c.pdf", build_pdf_bytes(pages=["\n".join(f"omega{i} psi{i} chi{i}." for i in range(40))], title="C"))
+    assert unrelated.possible_duplicate_of is None
+    for d in doc_service.list_documents():
+        search_service.index_document(d.id)
+    hits = search_service.search("alpha3 beta3 gamma3 delta3", top_k=3)
+    texts = [" ".join(h.text.split()) for h in hits]
+    assert len(texts) == len(set(texts))  # no identical passage repeated
+    assert any(h.also_in_documents for h in hits)
+
+
+def test_legacy_documents_are_fingerprint_backfilled(tmp_path: Path) -> None:
+    doc_service, _, _ = _setup(tmp_path)
+    first = doc_service.upload_pdf("a.pdf", build_pdf_bytes(pages=[LONG_A], title="Old")).document
+    doc_service._repo.set_fingerprint(first.id, content_fingerprint=None, shingle_sketch=None, possible_duplicate_of=None, duplicate_similarity=None)
+    again = doc_service.upload_pdf("b.pdf", build_pdf_bytes(pages=[LONG_A], title="New"))
+    assert again.is_duplicate and again.duplicate_kind == "content"
 
 
 # ----------------------------------------------------------------------------- F8 index state

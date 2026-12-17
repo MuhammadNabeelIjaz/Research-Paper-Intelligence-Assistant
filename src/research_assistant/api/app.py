@@ -63,6 +63,8 @@ def _to_doc_response(doc: Document) -> DocumentResponse:
         title_source=doc.title_source,
         authors_source=doc.authors_source,
         year_source=doc.year_source,
+        possible_duplicate_of=doc.possible_duplicate_of,
+        duplicate_similarity=doc.duplicate_similarity,
     )
 
 
@@ -166,6 +168,8 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
                     success=item.success,
                     is_duplicate=item.is_duplicate,
                     indexed_chunks=indexed_count,
+                    duplicate_kind=item.duplicate_kind,
+                    possible_duplicate_of=item.possible_duplicate_of,
                     index_state=current.index_state if current else None,
                     index_error=current.index_error if current else None,
                     document=_to_doc_response(current or item.document) if item.document else None,

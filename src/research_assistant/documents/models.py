@@ -93,6 +93,8 @@ class UploadResult:
 
     document: Document
     is_duplicate: bool = False
+    duplicate_kind: str | None = None  # 'bytes' | 'content' when is_duplicate
+    possible_duplicate_of: str | None = None  # near-duplicate flag (document still ingested)
 
 
 @dataclass(frozen=True)
@@ -104,6 +106,8 @@ class BatchUploadItemResult:
     document: Document | None = None
     is_duplicate: bool = False
     error: str | None = None
+    duplicate_kind: str | None = None
+    possible_duplicate_of: str | None = None
 
 
 @dataclass(frozen=True)

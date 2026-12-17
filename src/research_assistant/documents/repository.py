@@ -282,3 +282,37 @@ class DocumentRepository:
             )
             row = conn.execute("SELECT * FROM documents WHERE id = ?", (doc_id,)).fetchone()
         return _row_to_document(row) if row else None
+
+    def set_fingerprint(
+        self,
+        doc_id: str,
+        *,
+        content_fingerprint: str | None,
+        shingle_sketch: str | None,
+        possible_duplicate_of: str | None,
+        duplicate_similarity: float | None,
+    ) -> None:
+        """Persist content fingerprint, sketch and near-duplicate flag (no updated_at change)."""
+        with self._db.transaction() as conn:
+            conn.execute(
+                """
+                UPDATE documents
+                SET content_fingerprint = ?, shingle_sketch = ?,
+                    possible_duplicate_of = ?, duplicate_similarity = ?
+                WHERE id = ?
+                """,
+                (content_fingerprint, shingle_sketch, possible_duplicate_of, duplicate_similarity, doc_id),
+            )
+
+    def get_by_fingerprint(self, fingerprint: str, *, exclude_id: str | None = None) -> Document | None:
+        """Return a READY document with the same normalized-content fingerprint, if any."""
+        conn = self._db.connect()
+        try:
+            row = conn.execute(
+                "SELECT * FROM documents WHERE content_fingerprint = ? AND status = 'ready' AND id != ? "
+                "ORDER BY created_at ASC LIMIT 1",
+                (fingerprint, exclude_id or ""),
+            ).fetchone()
+            return _row_to_document(row) if row else None
+        finally:
+            conn.close()

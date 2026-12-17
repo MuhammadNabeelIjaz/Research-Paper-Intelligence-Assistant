@@ -98,6 +98,10 @@ def main() -> None:
                 if not item["success"]:
                     flash.append(("error", f"{item['filename']}: {item['error']}"))
                     continue
+                if item.get("duplicate_kind") == "content":
+                    flash.append(("info", f"{item['filename']}: same text as an existing paper; not added again."))
+                if item.get("possible_duplicate_of"):
+                    flash.append(("warning", f"{item['filename']}: very similar to an existing paper (possible near-duplicate)."))
                 if item.get("index_state") == "index_failed":
                     flash.append(("error", f"{item['filename']}: uploaded but NOT searchable (indexing failed): {item.get('index_error')}"))
                 for w in (item.get("document") or {}).get("quality_warnings", []):
@@ -126,6 +130,8 @@ def main() -> None:
                     st.warning(w)
                 if doc.get("index_state") in ("index_failed", "index_missing", "index_incomplete", "not_indexed"):
                     st.error(f"Index problem ({doc['index_state']}). {doc.get('index_error') or ''}")
+                if doc.get("possible_duplicate_of"):
+                    st.warning("Possible near-duplicate of another paper in the library.")
                 if doc["status"] == "ready":
                     with st.expander("Inspect extracted pages"):
                         pages = _api_request("GET", f"/documents/{doc['id']}/pages")

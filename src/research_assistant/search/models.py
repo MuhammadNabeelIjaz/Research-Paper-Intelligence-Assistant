@@ -29,6 +29,8 @@ class SearchResult:
     section: str | None
     text: str
     score: float
+    # Other documents containing an identical passage (collapsed duplicates, F6).
+    also_in_documents: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)

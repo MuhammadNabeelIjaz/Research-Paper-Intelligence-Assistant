@@ -187,7 +187,7 @@ class SearchService:
         )
         if lexical:
             raw = sharing_words(cleaned, raw)
-        return SearchOutcome(raw[:top_k], warnings, unindexed)
+        return SearchOutcome(_collapse_duplicates(raw, top_k), warnings, unindexed)
 
 
 _UNSEARCHABLE_STATES = frozenset({"index_failed", "index_missing", "not_indexed", "no_chunks"})
@@ -213,3 +213,21 @@ def _content_words(text: str) -> set[str]:
                 root = root[:-1] + ("i" if root[-1] == "y" else "")
             found.add(root)
     return found
+
+
+def _collapse_duplicates(hits: Sequence[SearchResult], top_k: int) -> list[SearchResult]:
+    """Keep the best hit per identical passage; list other documents that contain it (F6)."""
+    out: list[SearchResult] = []
+    index_by_key: dict[str, int] = {}
+    for hit in hits:
+        key = " ".join(_NORM_RE.findall(hit.text.lower()))
+        if key in index_by_key:
+            first = out[index_by_key[key]]
+            if hit.document_id != first.document_id and hit.document_id not in first.also_in_documents:
+                first.also_in_documents.append(hit.document_id)
+            continue
+        if len(out) >= top_k:
+            continue
+        index_by_key[key] = len(out)
+        out.append(hit)
+    return out
