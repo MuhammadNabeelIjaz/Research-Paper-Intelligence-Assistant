@@ -155,6 +155,7 @@ class SearchService:
         top_k: int = 5,
         document_ids: Sequence[str] | None = None,
         year: int | None = None,
+        include_references: bool | None = None,
     ) -> SearchOutcome:
         """Like :meth:`search` but also returns warnings (unindexed papers, unknown-year papers)."""
         cleaned = query.strip()
@@ -178,12 +179,17 @@ class SearchService:
         # D8-03/D7-03: under hash embeddings a passage sharing no word with the query can only score through
         # bucket collisions, so it is dropped. Real embedding providers match by meaning and are not filtered.
         lexical = str(getattr(self._embeddings, "name", "")).startswith("hash-")
+        if include_references is None:
+            from research_assistant.rag.evidence import is_bibliographic_query
+
+            include_references = is_bibliographic_query(cleaned)
         fetch_k = 200 if lexical else min(max(top_k * 4, top_k), 200)
         raw = self._store.query(
             query_vec,
             top_k=fetch_k,
             document_ids=scope_ids,
             year=year,
+            include_references=include_references,
         )
         if lexical:
             raw = sharing_words(cleaned, raw)

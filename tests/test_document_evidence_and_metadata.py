@@ -6,6 +6,7 @@ No test here exercises a real LLM or the MiniLM/ONNX model.
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from pathlib import Path
 
@@ -13,17 +14,22 @@ import pytest
 from fastapi.testclient import TestClient
 
 from research_assistant.api import build_container, create_app
+from research_assistant.chunking.chunker import chunk_pages, is_references_section
 from research_assistant.chunking.exceptions import DocumentNotReadyError
+from research_assistant.chunking.models import DocumentChunk
 from research_assistant.core.config import Settings
 from research_assistant.database import DatabaseManager
 from research_assistant.database.migrations import LATEST_VERSION, get_schema_version
 from research_assistant.documents import metadata as md
 from research_assistant.documents.exceptions import DocumentNotFoundError
+from research_assistant.documents.models import DocumentPage
 from research_assistant.rag import GroundedExtractiveFallbackProvider
+from research_assistant.rag import evidence as ev
+from research_assistant.rag.exceptions import LLMProviderError
 from research_assistant.search import HashEmbeddingProvider
 from research_assistant.search.exceptions import DocumentNotIndexedError
 from tests.conftest import build_pdf_bytes
-from tests.test_rag_service import _setup
+from tests.test_rag_service import _FakeLLM, _setup
 
 LONG_A = "\n".join(f"alpha{i} beta{i} gamma{i} delta{i}." for i in range(40))  # one line per sentence (PDF text is not wrapped)
 
@@ -238,3 +244,162 @@ def test_http_upload_reports_index_failure_and_warnings(tmp_path: Path) -> None:
     item = client.post("/documents/upload", files=[("files", ("p.pdf", pdf, "application/pdf"))]).json()["results"][0]
     assert item["success"] and item["index_state"] == "index_failed" and item["indexed_chunks"] == 0
     assert item["document"]["quality_warnings"] and item["document"]["index_state"] == "index_failed"
+
+
+# ----------------------------------------------------------------------------- chunk quality
+def _page(n: int, text: str, headings: list[str]) -> DocumentPage:
+    return DocumentPage(id=None, document_id="d", page_number=n, text=text, section_headings=headings, active_section=headings[0] if headings else None)
+
+
+def test_heading_only_chunks_are_merged_and_references_are_tagged() -> None:
+    body = "This section explains the method in enough detail to form a normal chunk of text. " * 3
+    pages = [_page(1, f"2 Model\n2.1 Encoder\n{body}", ["2 Model", "2.1 Encoder"]), _page(2, "References\n[1] A. Author. A paper. 2020. " * 3, ["References"])]
+    chunks = chunk_pages("d", pages, chunk_size=1000, chunk_overlap=50)
+    assert all(len(c.text) >= 100 for c in chunks)
+    assert not any(c.text.strip() == "2 Model" for c in chunks)
+    assert [c.kind for c in chunks][-1] == "references" and chunks[0].kind == "body"
+    assert [c.chunk_index for c in chunks] == list(range(len(chunks)))
+
+
+@pytest.mark.parametrize("name", ["References", "7. REFERENCES", "Bibliography", "Works Cited"])
+def test_references_section_names(name: str) -> None:
+    assert is_references_section(name)
+    assert not is_references_section("Related Work")
+
+
+def test_reference_chunks_hidden_unless_query_is_bibliographic(tmp_path: Path) -> None:
+    doc_service, search_service, _ = _setup(tmp_path)
+    pages = ["Abstract\nWe study kelp growth under warm water conditions in detail here. " * 3,
+             "References\n[1] Zebrowski Q. Quokka migration patterns in coastal wetlands. Journal 2019. " * 3]
+    pdf = build_pdf_bytes(pages=pages, title="Kelp")
+    doc = doc_service.upload_pdf("k.pdf", pdf).document
+    search_service.index_document(doc.id)
+    plain = search_service.search("Zebrowski quokka migration", top_k=5)
+    assert all(h.section is None or "reference" not in h.section.lower() for h in plain)
+    biblio = search_service.search("which reference cites Zebrowski quokka migration", top_k=5)
+    assert any("Zebrowski" in h.text for h in biblio)
+
+
+# ----------------------------------------------------------------------------- F2 sufficiency
+def test_sufficiency_refuses_when_key_term_absent_from_whole_scope() -> None:
+    vocab = frozenset(ev.tokens("the transformer uses attention and trains on translation data with adam"))
+    no = ev.assess_question_evidence("How much energy or carbon did training consume?", ["the transformer uses attention"], [0.9], min_score=0.1, corpus_vocab=vocab)
+    assert not no.sufficient and "energy" in no.missing_terms
+    yes = ev.assess_question_evidence("What optimizer does the transformer use?", ["adam"], [0.9], min_score=0.1, corpus_vocab=vocab | {"optimizer"})
+    assert yes.sufficient
+
+
+def test_sufficiency_requires_score_threshold_and_ignores_question_words() -> None:
+    assert not ev.assess_question_evidence("anything", ["t"], [0.05], min_score=0.1).sufficient
+    vocab = frozenset(ev.tokens("kelp growth rate"))
+    assert ev.assess_question_evidence("Which paper shows the kelp growth rate?", ["kelp"], [0.5], min_score=0.1, corpus_vocab=vocab).sufficient
+
+
+def test_provider_specific_thresholds() -> None:
+    assert ev.min_score_for("hash-512") == 0.10 and ev.min_score_for("local-onnx") == 0.28
+
+
+def test_llm_refusal_is_reported_consistently(tmp_path: Path) -> None:
+    llm = _FakeLLM("INSUFFICIENT_EVIDENCE The passages never state the GPU used.")
+    doc_service, search_service, rag_service = _setup(tmp_path, llm=llm)
+    doc = doc_service.upload_pdf("a.pdf", build_pdf_bytes(pages=["Kelp forecasting uses a small residual network on tide data. " * 4], title="A")).document
+    search_service.index_document(doc.id)
+    ans = rag_service.answer_question("What network does the kelp forecasting use?")
+    assert ans.has_sufficient_evidence is False and ans.citations == []
+    assert ev.looks_like_refusal("The provided passages do not contain sufficient information to answer.")
+    assert not ev.looks_like_refusal("The model uses 6 layers [A, p. 1].")
+
+
+def test_unanswerable_question_is_refused_end_to_end(tmp_path: Path) -> None:
+    doc_service, search_service, rag_service = _setup(tmp_path)
+    doc = doc_service.upload_pdf("a.pdf", build_pdf_bytes(pages=["Kelp forecasting uses a small residual network on tide data. " * 4], title="A")).document
+    search_service.index_document(doc.id)
+    refused = rag_service.answer_question("Which GPU model trained the kelp forecasting network?")
+    assert refused.has_sufficient_evidence is False and "gpu" in refused.answer.lower()
+    assert rag_service.answer_question("What data does the kelp forecasting network use?").has_sufficient_evidence is True
+
+
+# ----------------------------------------------------------------------------- F7 evidence selection
+def _chunk(i: int, text: str, section: str | None = None, kind: str = "body", page: int = 2) -> DocumentChunk:
+    return DocumentChunk(document_id="d", chunk_index=i, text=text, char_count=len(text), page_start=page, page_end=page, section=section, kind=kind)
+
+
+def test_field_selection_skips_references_author_blocks_and_noncue_text() -> None:
+    chunks = [
+        _chunk(0, "Ada Lovelace Google Brain ada@google.com University of Nowhere Research Department and so on and on and on.", "Abstract", page=1),
+        _chunk(1, "References\n[1] We find that results improve a lot. Journal of Things 2019. " * 2, "References", kind="references"),
+        _chunk(2, "Training used the lower-case task names only. " * 3, "Method"),
+        _chunk(3, "We find that the proposed model reduces error by 12 percent on the held-out test split.", "Results"),
+    ]
+    best = ev.select_field_evidence(chunks, "key_findings")
+    assert best is not None and best.chunk.chunk_index == 3 and "12 percent" in best.text
+
+
+def test_field_selection_returns_none_when_nothing_qualifies() -> None:
+    chunks = [_chunk(0, "The weather was pleasant and the tea was warm throughout the long afternoon of notes.", "Notes")]
+    assert ev.select_field_evidence(chunks, "dataset") is None
+    assert ev.select_field_evidence(chunks, "limitations") is None
+
+
+def test_dataset_negation_is_not_reported_as_a_dataset() -> None:
+    chunks = [_chunk(0, "This note does not use any dataset and reports no benchmark results at all. " * 2, "Scope")]
+    assert ev.select_field_evidence(chunks, "dataset") is None
+
+
+# ----------------------------------------------------------------------------- F5 disagreements
+def _two_papers(tmp_path: Path, llm=None):
+    doc_service, search_service, rag_service = _setup(tmp_path, llm=llm)
+    a = doc_service.upload_pdf("a.pdf", build_pdf_bytes(pages=["We find that warm-up lowers test RMSE from 0.412 to\n0.371 on the tide benchmark dataset."], title="Warm-up helps", author="Mira Ostrander")).document
+    b = doc_service.upload_pdf("b.pdf", build_pdf_bytes(pages=["We repeat the experiment of Ostrander and could not\nreproduce the improvement; warm-up raised test RMSE to 0.419."], title="Warm-up hurts", author="Linh Varga")).document
+    return rag_service, a, b
+
+
+def test_extractive_compare_never_claims_papers_agree_and_flags_cross_reference(tmp_path: Path) -> None:
+    rag, a, b = _two_papers(tmp_path)
+    comp = rag.compare_papers([a.id, b.id])
+    assert "No direct disagreements" not in comp.disagreements
+    assert comp.disagreement_status == "possible_conflicts"
+    assert comp.conflicts and set(comp.conflicts[0].paper_ids) == {a.id, b.id}
+
+
+def test_extractive_compare_without_signal_is_not_assessed(tmp_path: Path) -> None:
+    doc_service, _, rag = _setup(tmp_path)
+    x = doc_service.upload_pdf("x.pdf", build_pdf_bytes(pages=["Kelp grows quickly in warm water and shallow bays."], title="X", author="Ann Xu")).document
+    y = doc_service.upload_pdf("y.pdf", build_pdf_bytes(pages=["Quokkas live on small islands and eat grass daily."], title="Y", author="Bo Yu")).document
+    comp = rag.compare_papers([x.id, y.id])
+    assert comp.disagreement_status == "not_assessed" and "NOT mean the papers agree" in comp.disagreements
+
+
+def test_llm_conflicts_are_validated_against_passages(tmp_path: Path) -> None:
+    good = {"rows": [], "synthesis": "s", "disagreements": "They conflict.", "conflicts": [{
+        "paper_a": "A", "paper_b": "B", "claim": "warm-up effect",
+        "evidence_a": "warm-up lowers test RMSE from 0.412 to 0.371", "evidence_b": "warm-up raised test RMSE to 0.419"}]}
+    rag, a, b = _two_papers(tmp_path)
+    for key, doc in (("A", a), ("B", b)):
+        good["conflicts"][0]["paper_" + key.lower()] = doc.id
+    rag._llm = _FakeLLM(json.dumps(good))
+    comp = rag.compare_papers([a.id, b.id])
+    assert comp.disagreement_status == "llm_conflicts_found"
+    assert any(c.kind == "llm_validated" for c in comp.conflicts)
+
+    fabricated = json.loads(json.dumps(good))
+    fabricated["conflicts"][0]["evidence_a"] = "this exact sentence never appears in the supplied paper text"
+    rag._llm = _FakeLLM(json.dumps(fabricated))
+    comp2 = rag.compare_papers([a.id, b.id])
+    assert not any(c.kind == "llm_validated" for c in comp2.conflicts)
+    assert comp2.disagreement_status != "llm_none_found"
+
+
+def test_llm_empty_conflict_list_is_labelled_and_qualified(tmp_path: Path) -> None:
+    doc_service, _, rag = _setup(tmp_path, llm=_FakeLLM(json.dumps({"rows": [], "synthesis": "s", "conflicts": [], "disagreements": ""})))
+    x = doc_service.upload_pdf("x.pdf", build_pdf_bytes(pages=["Kelp grows quickly in warm water and shallow bays."], title="X", author="Ann Xu")).document
+    y = doc_service.upload_pdf("y.pdf", build_pdf_bytes(pages=["Quokkas live on small islands and eat grass daily."], title="Y", author="Bo Yu")).document
+    comp = rag.compare_papers([x.id, y.id])
+    assert comp.disagreement_status == "llm_none_found" and "limited to the retrieved passages" in comp.disagreements
+
+
+def test_llm_failure_in_compare_falls_back_honestly(tmp_path: Path) -> None:
+    rag, a, b = _two_papers(tmp_path, llm=_FakeLLM(fail=True))
+    comp = rag.compare_papers([a.id, b.id])
+    assert comp.provider == "extractive-fallback" and "No direct disagreements" not in comp.disagreements
+    assert isinstance(LLMProviderError("x"), Exception)

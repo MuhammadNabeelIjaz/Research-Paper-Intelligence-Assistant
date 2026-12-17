@@ -182,3 +182,8 @@ class ComparisonResponse(BaseModel):
     disagreement_status: str = "not_assessed"
     conflicts: list[ConflictResponse] = []
     warnings: list[str] = []
+
+
+class ReindexResponse(BaseModel):
+    reindexed: list[str]
+    failed: dict[str, str]

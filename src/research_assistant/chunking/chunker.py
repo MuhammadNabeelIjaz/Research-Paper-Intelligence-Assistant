@@ -11,6 +11,74 @@ from research_assistant.documents.models import DocumentPage
 
 _SEPARATORS: tuple[str, ...] = ("\n\n", "\n", ". ", " ")
 
+DEFAULT_MIN_CHUNK_CHARS = 100
+_REFERENCES_SECTION_RE = re.compile(
+    r"^\W*(?:\d+\.?\s*|[IVX]+\.?\s*)?(?:references|bibliography|works cited|literature cited)\W*$",
+    re.IGNORECASE,
+)
+
+
+def is_references_section(section: str | None) -> bool:
+    """True when a section label denotes the reference list (kept in the DB, never indexed)."""
+    return bool(section and _REFERENCES_SECTION_RE.match(section.strip()))
+
+
+def _merge_small_chunks(chunks: list[DocumentChunk], min_chars: int) -> list[DocumentChunk]:
+    """Merge chunks shorter than ``min_chars`` (typically bare headings) into a neighbour (F2/F7 noise)."""
+    if min_chars <= 0 or len(chunks) < 2:
+        return chunks
+    work = list(chunks)
+    out: list[DocumentChunk] = []
+    i = 0
+    while i < len(work):
+        cur = work[i]
+        if len(cur.text) >= min_chars:
+            out.append(cur)
+            i += 1
+            continue
+        if i + 1 < len(work):  # prepend the short chunk to the next one (heading + its content)
+            nxt = work[i + 1]
+            work[i + 1] = DocumentChunk(
+                document_id=nxt.document_id,
+                chunk_index=nxt.chunk_index,
+                text=f"{cur.text}\n\n{nxt.text}",
+                char_count=len(cur.text) + 2 + len(nxt.text),
+                page_start=min(cur.page_start, nxt.page_start),
+                page_end=max(cur.page_end, nxt.page_end),
+                section=nxt.section,
+                kind=nxt.kind,
+            )
+        elif out:  # trailing short chunk: append to the previous one
+            prev = out.pop()
+            out.append(
+                DocumentChunk(
+                    document_id=prev.document_id,
+                    chunk_index=prev.chunk_index,
+                    text=f"{prev.text}\n\n{cur.text}",
+                    char_count=len(prev.text) + 2 + len(cur.text),
+                    page_start=min(prev.page_start, cur.page_start),
+                    page_end=max(prev.page_end, cur.page_end),
+                    section=prev.section,
+                    kind=prev.kind,
+                )
+            )
+        else:
+            out.append(cur)
+        i += 1
+    return [
+        DocumentChunk(
+            document_id=c.document_id,
+            chunk_index=idx,
+            text=c.text,
+            char_count=c.char_count,
+            page_start=c.page_start,
+            page_end=c.page_end,
+            section=c.section,
+            kind=c.kind,
+        )
+        for idx, c in enumerate(out)
+    ]
+
 
 def validate_chunk_config(chunk_size: int, chunk_overlap: int) -> None:
     """Validate chunk_size and chunk_overlap parameters."""
@@ -266,6 +334,7 @@ def chunk_pages(
     *,
     chunk_size: int = 1000,
     chunk_overlap: int = 150,
+    min_chunk_chars: int = DEFAULT_MIN_CHUNK_CHARS,
 ) -> list[DocumentChunk]:
     """Split ordered DocumentPage records into section-isolated, overlapping DocumentChunks."""
     validate_chunk_config(chunk_size, chunk_overlap)
@@ -302,8 +371,9 @@ def chunk_pages(
                     page_start=page_start,
                     page_end=page_end,
                     section=section_name,
+                    kind="references" if is_references_section(section_name) else "body",
                 )
             )
             chunk_index += 1
 
-    return chunks
+    return _merge_small_chunks(chunks, min_chunk_chars)

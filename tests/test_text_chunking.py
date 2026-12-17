@@ -18,6 +18,7 @@ from research_assistant.documents.models import DocumentPage
 def chunk_pages(*args, **kwargs):  # type: ignore[no-untyped-def]
     """These tests exercise raw splitting mechanics with tiny sizes; Stage 6 small-chunk merging is
     disabled here (min_chunk_chars=0) and covered separately in test_stage6.py."""
+    kwargs.setdefault("min_chunk_chars", 0)
     return _chunk_pages(*args, **kwargs)
 
 

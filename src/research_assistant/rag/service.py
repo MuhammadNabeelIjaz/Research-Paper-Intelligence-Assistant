@@ -156,6 +156,26 @@ class RAGService:
             )
         return doc
 
+    def _scope_vocabulary(self, doc_ids: Sequence[str], include_references: bool = False) -> frozenset[str]:
+        """Union of stemmed tokens of all non-reference chunks of the given documents (cached per document version)."""
+        cache = self.__dict__.setdefault("_vocab_cache", {})
+        vocab: set[str] = set()
+        for doc_id in doc_ids:
+            doc = self._doc_repo.get_by_id(doc_id)
+            if doc is None:
+                continue
+            key = (doc_id, doc.updated_at, doc.indexed_at, include_references)
+            if key not in cache:
+                words: set[str] = set()
+                for chunk in self._chunking.get_chunks(doc_id):
+                    if include_references or chunk.kind != "references":
+                        words.update(ev.tokens(chunk.text))
+                for stale in [k for k in cache if k[0] == doc_id]:
+                    del cache[stale]
+                cache[key] = frozenset(words)
+            vocab |= cache[key]
+        return frozenset(vocab)
+
     def answer_question(
         self,
         question: str,
@@ -184,11 +204,26 @@ class RAGService:
         hits = outcome.results
         warnings = list(outcome.warnings)
         is_extractive = isinstance(self._llm, GroundedExtractiveFallbackProvider)
+        scope_ids, _, _ = self._search.resolve_scope(document_ids)
+        _vocab = self._scope_vocabulary(scope_ids, include_references=ev.is_bibliographic_query(cleaned_q)) if scope_ids else None
+        _terms = ev.content_terms(cleaned_q)
+        if _vocab is not None and len(_terms) >= 3 and all(t in _vocab for t in _terms):
+            min_score = min_score * ev.full_coverage_factor_for(getattr(getattr(self._search, "_embeddings", None), "name", ""))
+        assessment = ev.assess_question_evidence(
+            cleaned_q,
+            [h.text for h in hits],
+            [h.score for h in hits],
+            min_score=min_score,
+            corpus_vocab=self._scope_vocabulary(scope_ids, include_references=ev.is_bibliographic_query(cleaned_q)) if scope_ids else None,
+        )
         relevant = [h for h in hits if h.score >= min_score]
-        common = {"warnings": warnings, "unindexed_document_ids": outcome.unindexed_document_ids}
-        if not relevant:
+        if not relevant or not assessment.sufficient:
             msg = "Insufficient evidence in the uploaded papers to answer this question. "
-            msg += "No sufficiently relevant passages were retrieved."
+            msg += (
+                "No sufficiently relevant passages were retrieved."
+                if not relevant
+                else f"Related passages were found, but {assessment.reason}."
+            )
             if outcome.unindexed_document_ids:
                 msg += " Note: some papers are not indexed and were not searched (see warnings)."
             return RAGAnswer(
@@ -198,11 +233,14 @@ class RAGService:
                 has_sufficient_evidence=False,
                 provider=self._llm.name,
                 used_fallback_mode=is_extractive,
-                **common,
+                warnings=warnings,
+                unindexed_document_ids=outcome.unindexed_document_ids,
             )
 
         terms = ev.content_terms(cleaned_q)
         citations = [_citation_from_search(h, ev.best_sentences(h.text, terms) if terms else "") for h in relevant]
+
+        common = {"warnings": warnings, "unindexed_document_ids": outcome.unindexed_document_ids}
 
         if is_extractive:
             return RAGAnswer(

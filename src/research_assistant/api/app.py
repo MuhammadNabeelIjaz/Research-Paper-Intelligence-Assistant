@@ -26,6 +26,7 @@ from research_assistant.api.schemas import (
     IndexResponse,
     QARequest,
     QAResponse,
+    ReindexResponse,
     SearchRequest,
     SearchResponse,
     SearchResultResponse,
@@ -225,6 +226,22 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
         doc = c.doc_service.refresh_metadata(document_id)
         c.search_service.refresh_vector_metadata(document_id)
         return _to_doc_response(doc)
+
+    @app.post("/documents/reindex", response_model=ReindexResponse)
+    def reindex_all(force: bool = Query(default=True)) -> ReindexResponse:
+        """Re-chunk and re-index every READY document (needed once after upgrading chunking rules)."""
+        c: AppContainer = app.state.container
+        done: list[str] = []
+        failed: dict[str, str] = {}
+        for doc in c.doc_service.list_documents():
+            if doc.status.value != "ready":
+                continue
+            try:
+                c.search_service.index_document(doc.id, force=force)
+                done.append(doc.id)
+            except Exception as exc:
+                failed[doc.id] = str(exc)
+        return ReindexResponse(reindexed=done, failed=failed)
 
     @app.delete("/documents/{document_id}")
     def delete_document(document_id: str) -> dict[str, str]:

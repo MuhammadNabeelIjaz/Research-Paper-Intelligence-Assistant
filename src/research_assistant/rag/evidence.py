@@ -1,4 +1,10 @@
-"""Deterministic, keyless helpers for matching text and selecting evidence."""
+"""Shared evidence-selection layer for Q&A, summaries and comparison (Stage 6, F2/F5/F7).
+
+Replaces three separate crude selectors (one absolute similarity threshold for Q&A and a
+keyword *set-overlap* counter for summary/compare). Everything here is deterministic and keyless,
+so it behaves identically under any embedding/LLM provider; embedding-specific calibration is
+limited to ``PROVIDER_MIN_SCORE``.
+"""
 
 from __future__ import annotations
 
@@ -43,6 +49,9 @@ def stem(token: str) -> str:
     return t
 
 
+GENERIC_STEMS = frozenset(stem(t) for t in GENERIC_TERMS)
+
+
 def tokens(text: str) -> list[str]:
     return [stem(t) for t in _TOKEN_RE.findall(text.lower())]
 
@@ -50,23 +59,85 @@ def tokens(text: str) -> list[str]:
 _DOC_CODE_RE = re.compile(r"^[a-z]\d{1,3}$|^\d+$")
 
 
+_BIBLIO_RE = re.compile(r"(?i)\breferences?\b|\bcit(?:e|es|ed|ation|ations)\b|\[\d+\]|\bbibliograph|\bcited (?:by|in)\b")
+
+
+def is_bibliographic_query(text: str) -> bool:
+    """Queries about the reference list itself may search reference chunks; all others skip them."""
+    return bool(_BIBLIO_RE.search(text))
+
+
 def content_terms(question: str) -> list[str]:
     """Distinctive (stop-word-free, non-generic) stemmed terms of a question, deduplicated."""
     seen: dict[str, None] = {}
     for raw in _TOKEN_RE.findall(question.lower()):
-        if raw in STOPWORDS or raw in GENERIC_TERMS or len(raw) < 3 or _DOC_CODE_RE.match(raw):
+        if raw in STOPWORDS or raw in GENERIC_TERMS or stem(raw) in GENERIC_STEMS or len(raw) < 3 or _DOC_CODE_RE.match(raw):
             continue
         seen.setdefault(stem(raw), None)
     return list(seen)
 
 
+# --------------------------------------------------------------------------------------------
+# F2: evidence sufficiency for Q&A
+# --------------------------------------------------------------------------------------------
 # Per-provider minimum cosine similarity. Only the hash value was examined (Stage 4/5, M01);
 # the others are the original author's default and are UNCALIBRATED (no MiniLM/Gemini run was possible).
 PROVIDER_MIN_SCORE = {"hash": 0.10, "default": 0.28}
+# D1 (hash only): when every distinctive question term occurs in the searched papers, accept passages scoring >= factor x threshold.
+# Deliberately NOT applied to the default/MiniLM/Gemini thresholds (uncalibrated; owner-approved hash-only variant).
+FULL_COVERAGE_SCORE_FACTOR = {"hash": 0.5, "default": 1.0}
+ABSENT_TERM_FRACTION = 0.25  # share of distinctive terms missing from the whole scope that makes a question unanswerable
+
+
+def full_coverage_factor_for(embedding_name: str | None) -> float:
+    return FULL_COVERAGE_SCORE_FACTOR["hash"] if str(embedding_name or "").startswith("hash-") else FULL_COVERAGE_SCORE_FACTOR["default"]
 
 
 def min_score_for(embedding_name: str | None) -> float:
     return PROVIDER_MIN_SCORE["hash"] if str(embedding_name or "").startswith("hash-") else PROVIDER_MIN_SCORE["default"]
+
+
+@dataclass(frozen=True)
+class EvidenceAssessment:
+    sufficient: bool
+    reason: str
+    coverage: float | None = None
+    missing_terms: tuple[str, ...] = ()
+
+
+def assess_question_evidence(
+    question: str,
+    hit_texts: Sequence[str],
+    hit_scores: Sequence[float],
+    *,
+    min_score: float,
+    corpus_vocab: frozenset[str] | set[str] | None = None,
+) -> EvidenceAssessment:
+    """Decide whether retrieved passages can support an answer.
+
+    (1) At least one passage must clear the provider similarity threshold.
+    (2) If the vocabulary of the searched papers is known, distinctive question terms that occur *nowhere* in
+    those papers (e.g. "GPU", "PubMedQA", "energy") mean the fact cannot be in them. Terms absent only from
+    the top passages are NOT penalised (a first attempt that did so refused many answerable questions).
+    Limit: a question whose terms all exist in the papers but whose fact is absent (Q24-style "missing
+    section") is not caught by this lexical check.
+    """
+    relevant = [t for t, s in zip(hit_texts, hit_scores) if s >= min_score]
+    if not relevant:
+        return EvidenceAssessment(False, "no passage reached the similarity threshold")
+    terms = content_terms(question)
+    if not terms or corpus_vocab is None:
+        return EvidenceAssessment(True, "no vocabulary check applied", None)
+    missing = tuple(t for t in terms if t not in corpus_vocab)
+    frac = len(missing) / len(terms)
+    if missing and (len(missing) >= 2 or frac >= ABSENT_TERM_FRACTION):
+        return EvidenceAssessment(
+            False,
+            "the uploaded papers never mention: " + ", ".join(missing),
+            round(1 - frac, 2),
+            missing,
+        )
+    return EvidenceAssessment(True, "terms present in the papers", round(1 - frac, 2), missing)
 
 
 _REFUSAL_RE = re.compile(
@@ -186,7 +257,7 @@ class FieldEvidence:
 
 
 def _eligible(chunks: Iterable[DocumentChunk]) -> list[DocumentChunk]:
-    return [c for c in chunks if len(c.text.strip()) >= 80]
+    return [c for c in chunks if c.kind != "references" and len(c.text.strip()) >= 80]
 
 
 def _sentences(chunk: DocumentChunk) -> list[str]:

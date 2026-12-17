@@ -29,6 +29,7 @@ def _row_to_chunk(row: sqlite3.Row) -> DocumentChunk:
         page_end=row["page_end"],
         section=row["section"],
         created_at=row["created_at"],
+        kind=row["kind"] if "kind" in row.keys() else "body",
     )
 
 
@@ -86,9 +87,9 @@ class ChunkRepository:
                     """
                     INSERT INTO document_chunks (
                         id, document_id, chunk_index, text, char_count,
-                        page_start, page_end, section, created_at
+                        page_start, page_end, section, created_at, kind
                     )
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     [
                         (
@@ -101,6 +102,7 @@ class ChunkRepository:
                             chunk.page_end,
                             chunk.section,
                             now,
+                            chunk.kind,
                         )
                         for chunk in chunks
                     ],

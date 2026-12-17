@@ -73,6 +73,7 @@ class ChromaVectorStore:
                 meta["year"] = document.year
             if chunk.section is not None:
                 meta["section"] = chunk.section
+            meta["kind"] = getattr(chunk, "kind", "body")
             metadatas.append(meta)
 
         try:
@@ -131,8 +132,12 @@ class ChromaVectorStore:
         top_k: int = 5,
         document_ids: Sequence[str] | None = None,
         year: int | None = None,
+        include_references: bool = False,
     ) -> list[SearchResult]:
-        """Query similar chunks with optional paper and year filters."""
+        """Query similar chunks with optional paper and year filters.
+
+        Reference-list chunks (metadata kind='references') are skipped unless ``include_references``.
+        Vectors indexed before Stage 6 have no ``kind`` and are treated as body text."""
         if top_k <= 0:
             raise ValueError("top_k must be positive.")
 
@@ -175,6 +180,8 @@ class ChromaVectorStore:
 
         results: list[SearchResult] = []
         for chunk_id, text, meta, distance in zip(ids_list, docs_list, metas_list, dists_list):
+            if not include_references and meta.get("kind") == "references":
+                continue
             # Chroma cosine distance is in [0, 2]; convert to similarity score in [-1, 1].
             score = round(1.0 - float(distance), 4)
             results.append(

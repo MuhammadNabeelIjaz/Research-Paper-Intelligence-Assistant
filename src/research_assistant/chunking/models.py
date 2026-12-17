@@ -18,6 +18,7 @@ class DocumentChunk:
     section: str | None = None
     id: str | None = None
     created_at: str | None = None
+    kind: str = "body"  # 'body' or 'references' (references are stored but never indexed)
 
 
 @dataclass(frozen=True)
