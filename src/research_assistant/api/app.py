@@ -36,7 +36,7 @@ from research_assistant.chunking.exceptions import ChunkingError, DocumentNotRea
 from research_assistant.documents.exceptions import DocumentError, DocumentNotFoundError
 from research_assistant.documents.models import Document
 from research_assistant.rag.exceptions import InsufficientPapersError, LLMProviderError, RAGError
-from research_assistant.search.exceptions import SearchError
+from research_assistant.search.exceptions import DocumentNotIndexedError, SearchError
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +55,14 @@ def _to_doc_response(doc: Document) -> DocumentResponse:
         error_message=doc.error_message,
         created_at=doc.created_at,
         updated_at=doc.updated_at,
+        quality_warnings=doc.quality_warnings,
+        pages_with_text=doc.pages_with_text,
+        index_state=doc.index_state,
+        indexed_chunk_count=doc.indexed_chunk_count,
+        index_error=doc.index_error,
+        title_source=doc.title_source,
+        authors_source=doc.authors_source,
+        year_source=doc.year_source,
     )
 
 
@@ -76,6 +84,10 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
 
     @app.exception_handler(DocumentNotReadyError)
     async def _not_ready_handler(_: Request, exc: DocumentNotReadyError) -> JSONResponse:
+        return JSONResponse(status_code=409, content={"detail": str(exc)})
+
+    @app.exception_handler(DocumentNotIndexedError)
+    async def _not_indexed_handler(_: Request, exc: DocumentNotIndexedError) -> JSONResponse:
         return JSONResponse(status_code=409, content={"detail": str(exc)})
 
     @app.exception_handler(InsufficientPapersError)
@@ -154,6 +166,8 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
                     success=item.success,
                     is_duplicate=item.is_duplicate,
                     indexed_chunks=indexed_count,
+                    index_state=current.index_state if current else None,
+                    index_error=current.index_error if current else None,
                     document=_to_doc_response(current or item.document) if item.document else None,
                     error=item.error,
                 )
@@ -236,7 +250,7 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
     @app.post("/search", response_model=SearchResponse)
     def semantic_search(req: SearchRequest) -> SearchResponse:
         c: AppContainer = app.state.container
-        hits = c.search_service.search(
+        outcome = c.search_service.search_with_diagnostics(
             req.query,
             top_k=req.top_k,
             document_ids=req.document_ids,
@@ -244,7 +258,9 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
         )
         return SearchResponse(
             query=req.query,
-            results=[SearchResultResponse(**asdict(hit)) for hit in hits],
+            results=[SearchResultResponse(**asdict(hit)) for hit in outcome.results],
+            warnings=outcome.warnings,
+            unindexed_document_ids=outcome.unindexed_document_ids,
         )
 
     @app.post("/qa", response_model=QAResponse)
@@ -263,6 +279,7 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
             provider=ans.provider,
             used_fallback_mode=ans.used_fallback_mode,
             warnings=ans.warnings,
+            unindexed_document_ids=ans.unindexed_document_ids,
         )
 
     @app.post("/summaries/{document_id}", response_model=StructuredSummaryResponse)

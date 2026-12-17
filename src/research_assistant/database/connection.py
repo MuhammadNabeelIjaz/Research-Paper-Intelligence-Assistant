@@ -8,6 +8,8 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+from research_assistant.database.migrations import apply_migrations
+
 logger = logging.getLogger(__name__)
 
 SCHEMA_SQL = """
@@ -91,4 +93,5 @@ class DatabaseManager:
         """Create database tables and indexes if they do not exist."""
         with self.transaction() as conn:
             conn.executescript(SCHEMA_SQL)
+            apply_migrations(conn)
         logger.debug("Database schema initialized at %s", self.db_path)

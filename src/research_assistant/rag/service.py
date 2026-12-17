@@ -164,7 +164,10 @@ class RAGService:
         document_ids: Sequence[str] | None = None,
         min_score: float | None = None,
     ) -> RAGAnswer:
-        """Retrieve relevant passages and generate a strictly grounded, cited answer."""
+        """Retrieve relevant passages and generate a strictly grounded, cited answer.
+
+        Explicit ``document_ids`` are validated strictly (404 unknown / 409 not ready or not indexed, F9).
+        """
         cleaned_q = question.strip()
         if not cleaned_q:
             raise ValueError("Question must not be empty.")
@@ -173,12 +176,21 @@ class RAGService:
             emb_name = getattr(getattr(self._search, "_embeddings", None), "name", "")
             min_score = ev.min_score_for(emb_name)
 
-        hits = self._search.search(cleaned_q, top_k=top_k, document_ids=document_ids)
+        outcome = self._search.search_with_diagnostics(
+            cleaned_q,
+            top_k=top_k,
+            document_ids=document_ids,
+        )
+        hits = outcome.results
+        warnings = list(outcome.warnings)
         is_extractive = isinstance(self._llm, GroundedExtractiveFallbackProvider)
         relevant = [h for h in hits if h.score >= min_score]
+        common = {"warnings": warnings, "unindexed_document_ids": outcome.unindexed_document_ids}
         if not relevant:
             msg = "Insufficient evidence in the uploaded papers to answer this question. "
             msg += "No sufficiently relevant passages were retrieved."
+            if outcome.unindexed_document_ids:
+                msg += " Note: some papers are not indexed and were not searched (see warnings)."
             return RAGAnswer(
                 question=cleaned_q,
                 answer=msg,
@@ -186,6 +198,7 @@ class RAGService:
                 has_sufficient_evidence=False,
                 provider=self._llm.name,
                 used_fallback_mode=is_extractive,
+                **common,
             )
 
         terms = ev.content_terms(cleaned_q)
@@ -199,6 +212,7 @@ class RAGService:
                 has_sufficient_evidence=True,
                 provider=self._llm.name,
                 used_fallback_mode=True,
+                **common,
             )
 
         context_blocks = []
@@ -223,7 +237,8 @@ class RAGService:
                 has_sufficient_evidence=True,
                 provider="extractive-fallback",  # D10-13: the model wrote none of this
                 used_fallback_mode=True,
-                warnings=["The language model request failed; extracted text is shown."],
+                warnings=warnings + ["The language model request failed; extracted text is shown."],
+                unindexed_document_ids=outcome.unindexed_document_ids,
             )
         if ev.looks_like_refusal(answer_text):
             # The model itself says the passages do not answer the question: report that consistently.
@@ -234,6 +249,7 @@ class RAGService:
                 has_sufficient_evidence=False,
                 provider=self._llm.name,
                 used_fallback_mode=False,
+                **common,
             )
         used = supporting_passages(
             answer_text,
@@ -248,7 +264,8 @@ class RAGService:
                 has_sufficient_evidence=True,
                 provider=self._llm.name,
                 used_fallback_mode=True,
-                warnings=[f"The model's answer {_UNSUPPORTED}."],
+                warnings=warnings + [f"The model's answer {_UNSUPPORTED}."],
+                unindexed_document_ids=outcome.unindexed_document_ids,
             )
         return RAGAnswer(
             question=cleaned_q,
@@ -257,6 +274,7 @@ class RAGService:
             has_sufficient_evidence=True,
             provider=self._llm.name,
             used_fallback_mode=False,
+            **common,
         )
 
     @staticmethod

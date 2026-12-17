@@ -508,6 +508,41 @@ def _detect_section_headings(page: pymupdf.Page, doc_title: str | None = None) -
     return headings
 
 
+def _page_ranges(numbers: list[int]) -> str:
+    ranges: list[str] = []
+    start = prev = numbers[0]
+    for n in numbers[1:] + [None]:  # type: ignore[list-item]
+        if n is not None and n == prev + 1:
+            prev = n
+            continue
+        ranges.append(str(start) if start == prev else f"{start}-{prev}")
+        if n is not None:
+            start = prev = n
+    return ", ".join(ranges)
+
+
+# D13-02: a font without a usable character map extracts as control, private-use or U+FFFD
+# characters. Stray ones occur in good papers (0.05% measured), so require both limits.
+def _quality_warnings(page_texts: list[str], is_repaired: bool) -> list[str]:
+    """Ingestion-quality warnings (F1). A repair flag alone is not a warning if every page has text."""
+    empty = [i + 1 for i, t in enumerate(page_texts) if not t.strip()]
+    total = len(page_texts)
+    if not empty:
+        return []
+    msg = (
+        f"{len(empty)} of {total} pages have no extractable text (pages {_page_ranges(empty)}); "
+        "their content is missing from search, answers and summaries."
+    )
+    warnings = [msg]
+    if is_repaired:
+        trailing = empty[-1] == total
+        warnings.append(
+            "The PDF structure was damaged and automatically repaired"
+            + ("; the file is probably truncated." if trailing else "; some content may be missing.")
+        )
+    return warnings
+
+
 def extract_pdf_content(file_path: Path) -> ExtractionResult:
     """Extract cleaned per-page text, headings, active section context, and metadata."""
     try:
@@ -549,12 +584,18 @@ def extract_pdf_content(file_path: Path) -> ExtractionResult:
             margins.append(_margin_line_keys(page))
             page_headings.append(_detect_section_headings(page, doc_title=title))
 
-        final_texts, _ = _strip_repeated_headers_footers(raw_cleaned_texts, margins)
+        final_texts, removed_lines = _strip_repeated_headers_footers(raw_cleaned_texts, margins)
 
         if all(not text.strip() for text in final_texts):
             raise EmptyPDFTextError(
                 "PDF contains no extractable text; scanned or image-only PDFs without OCR are not supported."
             )
+
+        warnings = _quality_warnings(final_texts, bool(getattr(doc, "is_repaired", False)))
+        if removed_lines:
+            shown = "; ".join(f"'{line}'" for line in removed_lines)
+            warnings.append(f"Removed repeated page header/footer text: {shown}.")
+        pages_with_text = sum(1 for t in final_texts if t.strip())
 
         pages: list[ExtractedPage] = []
         current_section: str | None = None
@@ -572,6 +613,8 @@ def extract_pdf_content(file_path: Path) -> ExtractionResult:
             )
 
         return ExtractionResult(
+            warnings=warnings,
+            pages_with_text=pages_with_text,
             page_count=doc.page_count,
             title=title,
             authors=authors,

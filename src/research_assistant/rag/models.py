@@ -29,7 +29,7 @@ class RAGAnswer:
     provider: str
     used_fallback_mode: bool = False
     warnings: list[str] = field(default_factory=list)
-
+    unindexed_document_ids: list[str] = field(default_factory=list)
 
 @dataclass(frozen=True)
 class StructuredSummary:
