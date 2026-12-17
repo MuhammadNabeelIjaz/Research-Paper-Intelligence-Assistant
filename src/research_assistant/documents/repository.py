@@ -257,3 +257,28 @@ class DocumentRepository:
         with self._db.transaction() as conn:
             cursor = conn.execute("DELETE FROM documents WHERE id = ?", (doc_id,))
             return cursor.rowcount > 0
+
+    def update_metadata(
+        self,
+        doc_id: str,
+        *,
+        title: str | None,
+        authors: str | None,
+        year: int | None,
+        title_source: str | None,
+        authors_source: str | None,
+        year_source: str | None,
+    ) -> Document | None:
+        """Update bibliographic metadata only (no page/chunk change, so chunk guard is untouched)."""
+        with self._db.transaction() as conn:
+            conn.execute(
+                """
+                UPDATE documents
+                SET title = ?, authors = ?, year = ?,
+                    title_source = ?, authors_source = ?, year_source = ?
+                WHERE id = ?
+                """,
+                (title, authors, year, title_source, authors_source, year_source, doc_id),
+            )
+            row = conn.execute("SELECT * FROM documents WHERE id = ?", (doc_id,)).fetchone()
+        return _row_to_document(row) if row else None

@@ -214,6 +214,14 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
                 logger.warning("Re-indexing after retry failed for '%s': %s", doc.id, exc)
         return _to_doc_response(c.doc_repo.get_by_id(doc.id) or doc)
 
+    @app.post("/documents/{document_id}/refresh-metadata", response_model=DocumentResponse)
+    def refresh_metadata(document_id: str) -> DocumentResponse:
+        """Re-read title/authors/year from the stored PDF and sync the vector metadata (F3/F4)."""
+        c: AppContainer = app.state.container
+        doc = c.doc_service.refresh_metadata(document_id)
+        c.search_service.refresh_vector_metadata(document_id)
+        return _to_doc_response(doc)
+
     @app.delete("/documents/{document_id}")
     def delete_document(document_id: str) -> dict[str, str]:
         c: AppContainer = app.state.container

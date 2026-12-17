@@ -197,3 +197,22 @@ class DocumentService:
                 path.unlink()
         except OSError as exc:
             logger.warning("Could not remove PDF file '%s': %s", path, exc)
+
+    def refresh_metadata(self, doc_id: str) -> Document:
+        """Re-read title/authors/year from the stored PDF without touching pages or chunks (F3/F4 re-sync)."""
+        doc = self.get_document(doc_id)
+        file_path = Path(doc.file_path)
+        if not file_path.is_file():
+            raise DocumentStorageError("Stored PDF file is missing.")
+        extraction = extract_pdf_content(file_path)
+        updated = self._repo.update_metadata(
+            doc_id,
+            title=extraction.title,
+            authors=extraction.authors,
+            year=extraction.year,
+            title_source=extraction.title_source,
+            authors_source=extraction.authors_source,
+            year_source=extraction.year_source,
+        )
+        assert updated is not None
+        return updated

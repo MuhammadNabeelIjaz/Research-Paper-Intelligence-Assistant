@@ -75,6 +75,13 @@ class SearchService:
             reused_chunks=chunk_result.reused_existing,
         )
 
+    def refresh_vector_metadata(self, document_id: str) -> int:
+        """Push the document's current title/year into its vectors (no re-embedding)."""
+        doc = self._doc_repo.get_by_id(document_id)
+        if doc is None:
+            raise DocumentNotFoundError(f"Document '{document_id}' was not found.")
+        return self._store.update_document_metadata(doc)
+
     def remove_document(self, document_id: str) -> None:
         """Remove a document's vectors from the vector store."""
         self._store.delete_by_document(document_id)

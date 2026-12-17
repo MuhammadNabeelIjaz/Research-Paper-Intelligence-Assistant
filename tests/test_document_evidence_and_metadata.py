@@ -17,6 +17,7 @@ from research_assistant.chunking.exceptions import DocumentNotReadyError
 from research_assistant.core.config import Settings
 from research_assistant.database import DatabaseManager
 from research_assistant.database.migrations import LATEST_VERSION, get_schema_version
+from research_assistant.documents import metadata as md
 from research_assistant.documents.exceptions import DocumentNotFoundError
 from research_assistant.rag import GroundedExtractiveFallbackProvider
 from research_assistant.search import HashEmbeddingProvider
@@ -66,6 +67,58 @@ def test_complete_pdf_has_no_quality_warning(tmp_path: Path) -> None:
     doc_service, _, _ = _setup(tmp_path)
     doc = doc_service.upload_pdf("ok.pdf", build_pdf_bytes(pages=["page one text", "page two text"], title="Ok")).document
     assert doc.quality_warnings == []
+
+
+# ----------------------------------------------------------------------------- F3 / F4 metadata
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("A Title\nJane Roe\nProceedings of the 36th ICML, Long Beach 2019\nAbstract\nwe study", (2019, "first_page:venue")),
+        ("A Title\nJane Roe\n(c) 2018 IEEE\nAbstract\nwe study", (2018, "first_page:copyright")),
+        ("A Title\nJane Roe, March 2021\nAbstract\nwe study", (2021, "first_page:front_matter")),
+        ("A Title\nJane Roe\nAbstract\nwe study\narXiv:1810.04805v2 [cs.CL] 24 May 2019", (2018, "first_page:arxiv_id")),
+    ],
+)
+def test_year_extraction_rules_and_provenance(text: str, expected: tuple[int, str]) -> None:
+    assert md.extract_year(text) == expected
+
+
+def test_year_ignores_years_after_abstract_and_numbers_that_are_not_years() -> None:
+    text = "A Title\nJane Roe\nAbstract\nWe beat the 2015 baseline of 2016 samples and 1995.5 points."
+    assert md.extract_year(text) == (None, None)
+
+
+def test_year_is_never_taken_from_pdf_creation_date(tmp_path: Path) -> None:
+    doc_service, _, _ = _setup(tmp_path)
+    pdf = build_pdf_bytes(pages=["Nothing dated here at all in this text."], title="T", creation_date="D:20100101000000")
+    doc = doc_service.upload_pdf("d.pdf", pdf).document
+    assert doc.year is None and doc.year_source is None
+
+
+def test_author_extraction_marked_names_and_affiliations_removed() -> None:
+    text = (
+        "Deep Things\nJohn A. Smith†, Maria García-López‡ and Wei Chen†\n"
+        "University of Nowhere; Acme Research Labs\nj@x.org\nAbstract\nbody"
+    )
+    assert md.extract_authors(text, "Deep Things") == "John A. Smith; Maria García-López; Wei Chen"
+
+
+def test_author_extraction_returns_none_when_no_confident_names() -> None:
+    assert md.extract_authors("something\nacme research lab\nAbstract\nbody", None) is None
+
+
+def test_title_above_byline_fallback() -> None:
+    text = "Page 1\nNotes on Sparse Lookup for Station Logs\nPrepared by Ada Lovelace. Draft, May 2020.\n1. Intro\nx"
+    assert md.title_above_byline(text) == "Notes on Sparse Lookup for Station Logs"
+
+
+def test_refresh_metadata_updates_without_touching_chunks(tmp_path: Path) -> None:
+    doc_service, search_service, _ = _setup(tmp_path)
+    doc = doc_service.upload_pdf("m.pdf", build_pdf_bytes(pages=["Body text about trees " * 10], title="Trees")).document
+    search_service.index_document(doc.id)
+    refreshed = doc_service.refresh_metadata(doc.id)
+    assert refreshed.title == "Trees" and refreshed.title_source == "pdf_metadata"
+    assert search_service.refresh_vector_metadata(doc.id) > 0
 
 
 # ----------------------------------------------------------------------------- F8 index state

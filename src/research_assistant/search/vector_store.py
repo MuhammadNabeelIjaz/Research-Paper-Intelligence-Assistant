@@ -102,6 +102,28 @@ class ChromaVectorStore:
         except Exception as exc:
             raise VectorStoreError("Failed to count vectors in ChromaDB.") from exc
 
+    def update_document_metadata(self, document: Document) -> int:
+        """Re-sync title/year metadata of a document's existing vectors (after a metadata refresh)."""
+        collection = self._get_collection()
+        try:
+            got = collection.get(where={"document_id": document.id}, include=["metadatas"])
+            ids = got.get("ids") or []
+            if not ids:
+                return 0
+            new_metas = []
+            for meta in got.get("metadatas") or []:
+                meta = dict(meta)
+                for key, value in (("title", document.title), ("year", document.year)):
+                    if value is None:
+                        meta.pop(key, None)
+                    else:
+                        meta[key] = value
+                new_metas.append(meta)
+            collection.update(ids=ids, metadatas=new_metas)
+            return len(ids)
+        except Exception as exc:
+            raise VectorStoreError("Failed to update vector metadata in ChromaDB.") from exc
+
     def query(
         self,
         query_embedding: list[float],
