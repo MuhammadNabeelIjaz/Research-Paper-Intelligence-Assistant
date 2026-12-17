@@ -9,6 +9,7 @@ import httpx
 import streamlit as st
 from dotenv import load_dotenv
 
+from research_assistant.ui.auth import require_login
 from research_assistant.ui.safe_text import md_safe
 
 load_dotenv(override=False)
@@ -18,8 +19,10 @@ API_BASE_URL = os.getenv("API_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
 
 def _api_request(method: str, path: str, **kwargs: Any) -> Any:
     url = f"{API_BASE_URL}{path}"
+    token = os.getenv("API_TOKEN", "").strip()
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
     timeout = 900.0 if path == "/documents/upload" else 120.0  # D13-05
-    response = httpx.request(method, url, timeout=timeout, **kwargs)
+    response = httpx.request(method, url, timeout=timeout, headers=headers, **kwargs)
     if response.status_code >= 400:
         try:
             detail = response.json().get("detail", response.text)
@@ -50,6 +53,7 @@ def main() -> None:
         layout="wide",
     )
     st.title("Research Paper Intelligence Assistant")
+    require_login()
     st.caption("Upload academic PDFs, search semantically, ask cited questions, summarize, and compare papers.")
 
     try:
@@ -66,7 +70,7 @@ def main() -> None:
     try:
         documents: list[dict[str, Any]] = _api_request("GET", "/documents")
     except Exception as exc:
-        st.error(md_safe(f"Could not load the library: {exc}."))
+        st.error(md_safe(f"Could not load the library: {exc}. Check that API_TOKEN is the same for the API and the UI."))
         st.stop()
     ready_docs = [d for d in documents if d["status"] == "ready"]
     doc_labels = {
