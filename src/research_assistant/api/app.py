@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import logging
+import os
 import threading
 from dataclasses import asdict
 
-from fastapi import FastAPI, File, Query, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
@@ -33,6 +34,10 @@ from research_assistant.api.schemas import (
     StructuredSummaryResponse,
     UploadItemResponse,
 )
+from fastapi.security import HTTPBearer
+
+from research_assistant.api.auth import install_auth
+from research_assistant.api.security import allowed_hosts, install_request_guard
 from research_assistant.chunking.exceptions import ChunkingError, DocumentNotReadyError
 from research_assistant.documents.exceptions import DocumentError, DocumentNotFoundError
 from research_assistant.documents.models import Document
@@ -82,11 +87,18 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
     """Create and configure the FastAPI application."""
     app_container = container or build_container()
     app = FastAPI(
+        # Documentation only (adds Swagger's Authorize button); api/auth.py does the enforcing.
+        dependencies=[Depends(HTTPBearer(auto_error=False))],
         title=app_container.settings.app_name,
         version=__version__,
         description="REST API for PDF ingestion, semantic search, cited RAG Q&A, summaries, and comparison.",
     )
     app.state.container = app_container
+
+    install_auth(app, os.getenv("API_TOKEN", "").strip())
+    install_request_guard(
+        app, allowed_hosts(app_container.settings.api_host, os.getenv("API_ALLOWED_HOSTS", ""))
+    )
 
     upload_lock = threading.Lock()
 

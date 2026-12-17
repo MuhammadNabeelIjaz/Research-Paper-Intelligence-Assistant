@@ -2,8 +2,28 @@
 
 from __future__ import annotations
 
+import os
+
 import pymupdf
 import pytest
+from starlette.testclient import TestClient
+
+# TestClient sends "Host: testserver"; the API allows only loopback names unless told otherwise (D10-09).
+os.environ["API_ALLOWED_HOSTS"] = "testserver"
+# Keep a developer's .env secrets out of the tests (load_dotenv never overrides set variables).
+os.environ["API_TOKEN"] = ""
+os.environ["UI_PASSWORD"] = ""
+
+# TestClient reports the client as "testclient"; act like a client on this computer.
+_client_init = TestClient.__init__
+
+
+def _loopback_client_init(self, *args, **kwargs) -> None:
+    kwargs.setdefault("client", ("127.0.0.1", 50000))
+    _client_init(self, *args, **kwargs)
+
+
+TestClient.__init__ = _loopback_client_init
 
 
 @pytest.fixture
