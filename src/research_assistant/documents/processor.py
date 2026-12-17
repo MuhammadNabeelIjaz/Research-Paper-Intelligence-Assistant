@@ -19,6 +19,7 @@ from research_assistant.documents.exceptions import (
     ExtractionError,
     InvalidPDFError,
 )
+from research_assistant.documents import metadata as page_metadata
 from research_assistant.documents.models import ExtractedPage, ExtractionResult
 
 PDF_MAGIC_PREFIX = b"%PDF-"
@@ -355,9 +356,11 @@ def _is_generic_title(title: str | None, file_path: Path) -> bool:
 
 
 def _infer_title_from_first_page(
-    page: pymupdf.Page
+    page: pymupdf.Page, *, min_ratio: float = 1.35, min_abs: float = 13.0, skip_banners: bool = False
 ) -> str | None:
-    """Infer a plausible title from Page 1 upper-half dominant font spans, or None."""
+    """Infer a plausible title from Page 1 upper-half dominant font spans, or None.
+
+    ``min_ratio``/``min_abs``/``skip_banners`` allow a relaxed second pass (F4)."""
     page_height = float(page.rect.height or 0.0)
     upper_limit = page_height * 0.55 if page_height > 0 else float("inf")
 
@@ -385,6 +388,8 @@ def _infer_title_from_first_page(
             line_text = " ".join(unicodedata.normalize("NFKC", "".join(parts)).split()).strip()
             if not line_text or y0 > upper_limit:
                 continue
+            if skip_banners and page_metadata.looks_like_banner(line_text):
+                continue
             if (
                 _URL_OR_EMAIL_RE.search(line_text)
                 or _PURE_NUMERIC_OR_PUNCT_RE.match(line_text)
@@ -398,7 +403,7 @@ def _infer_title_from_first_page(
         return None
 
     body_size = median(all_sizes)
-    min_title_size = max(13.0, body_size * 1.35)
+    min_title_size = max(min_abs, body_size * min_ratio)
     large_candidates = [c for c in candidates if c[1] >= min_title_size]
     if not large_candidates:
         return None
@@ -508,6 +513,41 @@ def _detect_section_headings(page: pymupdf.Page, doc_title: str | None = None) -
     return headings
 
 
+def _page_ranges(numbers: list[int]) -> str:
+    ranges: list[str] = []
+    start = prev = numbers[0]
+    for n in numbers[1:] + [None]:  # type: ignore[list-item]
+        if n is not None and n == prev + 1:
+            prev = n
+            continue
+        ranges.append(str(start) if start == prev else f"{start}-{prev}")
+        if n is not None:
+            start = prev = n
+    return ", ".join(ranges)
+
+
+# D13-02: a font without a usable character map extracts as control, private-use or U+FFFD
+# characters. Stray ones occur in good papers (0.05% measured), so require both limits.
+def _quality_warnings(page_texts: list[str], is_repaired: bool) -> list[str]:
+    """Ingestion-quality warnings (F1). A repair flag alone is not a warning if every page has text."""
+    empty = [i + 1 for i, t in enumerate(page_texts) if not t.strip()]
+    total = len(page_texts)
+    if not empty:
+        return []
+    msg = (
+        f"{len(empty)} of {total} pages have no extractable text (pages {_page_ranges(empty)}); "
+        "their content is missing from search, answers and summaries."
+    )
+    warnings = [msg]
+    if is_repaired:
+        trailing = empty[-1] == total
+        warnings.append(
+            "The PDF structure was damaged and automatically repaired"
+            + ("; the file is probably truncated." if trailing else "; some content may be missing.")
+        )
+    return warnings
+
+
 def extract_pdf_content(file_path: Path) -> ExtractionResult:
     """Extract cleaned per-page text, headings, active section context, and metadata."""
     try:
@@ -534,11 +574,31 @@ def extract_pdf_content(file_path: Path) -> ExtractionResult:
         metadata = doc.metadata or {}
         embedded_title = _clean_metadata_value(metadata.get("title"))
         title = None if _is_generic_title(embedded_title, file_path) else embedded_title
+        title_source: str | None = "pdf_metadata" if title else None
         first_page = doc.load_page(0)
         if title is None:
             title = _infer_title_from_first_page(first_page)
+            title_source = "first_page:font" if title else None
+        if title is None:
+            title = _infer_title_from_first_page(first_page, min_ratio=1.12, min_abs=11.0, skip_banners=True)
+            title_source = "first_page:font_relaxed" if title else None
+        if title is None:
+            title = page_metadata.title_above_byline(first_page.get_text())
+            title_source = "first_page:above_byline" if title else None
+
+        raw_first = first_page.get_text()
+        raw_second = doc.load_page(1).get_text() if doc.page_count > 1 else ""
+
         authors = _clean_metadata_value(metadata.get("author"))
+        authors_source: str | None = "pdf_metadata" if authors else None
+        if authors is None:
+            authors = page_metadata.extract_authors(raw_first, title)
+            authors_source = "first_page:byline" if authors else None
+
         year = _parse_publication_year(metadata)
+        year_source: str | None = "pdf_metadata" if year is not None else None
+        if year is None:
+            year, year_source = page_metadata.extract_year(raw_first, raw_second)
         raw_cleaned_texts: list[str] = []
         page_headings: list[list[str]] = []
         margins: list[tuple[set[str], set[str]]] = []
@@ -549,12 +609,18 @@ def extract_pdf_content(file_path: Path) -> ExtractionResult:
             margins.append(_margin_line_keys(page))
             page_headings.append(_detect_section_headings(page, doc_title=title))
 
-        final_texts, _ = _strip_repeated_headers_footers(raw_cleaned_texts, margins)
+        final_texts, removed_lines = _strip_repeated_headers_footers(raw_cleaned_texts, margins)
 
         if all(not text.strip() for text in final_texts):
             raise EmptyPDFTextError(
                 "PDF contains no extractable text; scanned or image-only PDFs without OCR are not supported."
             )
+
+        warnings = _quality_warnings(final_texts, bool(getattr(doc, "is_repaired", False)))
+        if removed_lines:
+            shown = "; ".join(f"'{line}'" for line in removed_lines)
+            warnings.append(f"Removed repeated page header/footer text: {shown}.")
+        pages_with_text = sum(1 for t in final_texts if t.strip())
 
         pages: list[ExtractedPage] = []
         current_section: str | None = None
@@ -572,6 +638,11 @@ def extract_pdf_content(file_path: Path) -> ExtractionResult:
             )
 
         return ExtractionResult(
+            warnings=warnings,
+            pages_with_text=pages_with_text,
+            title_source=title_source,
+            authors_source=authors_source,
+            year_source=year_source,
             page_count=doc.page_count,
             title=title,
             authors=authors,

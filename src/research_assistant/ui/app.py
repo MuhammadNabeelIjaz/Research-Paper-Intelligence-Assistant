@@ -98,6 +98,14 @@ def main() -> None:
                 if not item["success"]:
                     flash.append(("error", f"{item['filename']}: {item['error']}"))
                     continue
+                if item.get("duplicate_kind") == "content":
+                    flash.append(("info", f"{item['filename']}: same text as an existing paper; not added again."))
+                if item.get("possible_duplicate_of"):
+                    flash.append(("warning", f"{item['filename']}: very similar to an existing paper (possible near-duplicate)."))
+                if item.get("index_state") == "index_failed":
+                    flash.append(("error", f"{item['filename']}: uploaded but NOT searchable (indexing failed): {item.get('index_error')}"))
+                for w in (item.get("document") or {}).get("quality_warnings", []):
+                    flash.append(("warning", f"{item['filename']}: {w}"))
             st.session_state["flash"] = flash
             st.session_state["uploader_run"] = st.session_state.get("uploader_run", 0) + 1
             st.rerun()
@@ -114,9 +122,16 @@ def main() -> None:
                     meta += f" | Authors: {doc['authors']}"
                 if doc.get("year"):
                     meta += f" | Year: {doc['year']}"
+                meta += f" | Index: `{doc.get('index_state', 'unknown')}`"
                 st.caption(meta)
                 if doc.get("error_message"):
                     st.warning(doc["error_message"])
+                for w in doc.get("quality_warnings") or []:
+                    st.warning(w)
+                if doc.get("index_state") in ("index_failed", "index_missing", "index_incomplete", "not_indexed"):
+                    st.error(f"Index problem ({doc['index_state']}). {doc.get('index_error') or ''}")
+                if doc.get("possible_duplicate_of"):
+                    st.warning("Possible near-duplicate of another paper in the library.")
                 if doc["status"] == "ready":
                     with st.expander("Inspect extracted pages"):
                         pages = _api_request("GET", f"/documents/{doc['id']}/pages")
@@ -170,6 +185,8 @@ def main() -> None:
                 payload["year"] = int(year_filter)
             with st.spinner("Searching..."):
                 data = _api_request("POST", "/search", json=payload)
+            for w in data.get("warnings", []):
+                st.warning(w)
             if not data["results"]:
                 st.info("No matching passages found.")
             for hit in data["results"]:

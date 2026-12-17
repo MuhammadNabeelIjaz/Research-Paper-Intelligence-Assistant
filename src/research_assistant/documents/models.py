@@ -44,6 +44,20 @@ class Document:
     error_message: str | None
     created_at: str
     updated_at: str
+    # --- Stage 6 additions (all optional so older constructors keep working) ---
+    quality_warnings: list[str] = field(default_factory=list)
+    pages_with_text: int | None = None
+    index_state: str = "unknown"  # unknown | not_indexed | indexed | index_failed | no_chunks
+    indexed_chunk_count: int | None = None
+    index_error: str | None = None
+    indexed_at: str | None = None
+    title_source: str | None = None
+    authors_source: str | None = None
+    year_source: str | None = None
+    content_fingerprint: str | None = None
+    shingle_sketch: str | None = None
+    possible_duplicate_of: str | None = None
+    duplicate_similarity: float | None = None
 
 
 @dataclass(frozen=True)
@@ -65,6 +79,12 @@ class ExtractionResult:
     authors: str | None
     year: int | None
     pages: list[ExtractedPage]
+    # --- Stage 6 additions ---
+    warnings: list[str] = field(default_factory=list)
+    pages_with_text: int | None = None
+    title_source: str | None = None
+    authors_source: str | None = None
+    year_source: str | None = None
 
 
 @dataclass(frozen=True)
@@ -73,6 +93,8 @@ class UploadResult:
 
     document: Document
     is_duplicate: bool = False
+    duplicate_kind: str | None = None  # 'bytes' | 'content' when is_duplicate
+    possible_duplicate_of: str | None = None  # near-duplicate flag (document still ingested)
 
 
 @dataclass(frozen=True)
@@ -84,6 +106,8 @@ class BatchUploadItemResult:
     document: Document | None = None
     is_duplicate: bool = False
     error: str | None = None
+    duplicate_kind: str | None = None
+    possible_duplicate_of: str | None = None
 
 
 @dataclass(frozen=True)

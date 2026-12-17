@@ -26,6 +26,16 @@ class DocumentResponse(BaseModel):
     error_message: str | None
     created_at: str
     updated_at: str
+    quality_warnings: list[str] = []
+    pages_with_text: int | None = None
+    index_state: str = "unknown"
+    indexed_chunk_count: int | None = None
+    index_error: str | None = None
+    title_source: str | None = None
+    authors_source: str | None = None
+    year_source: str | None = None
+    possible_duplicate_of: str | None = None
+    duplicate_similarity: float | None = None
 
 
 class DocumentPageResponse(BaseModel):
@@ -40,6 +50,10 @@ class UploadItemResponse(BaseModel):
     success: bool
     is_duplicate: bool = False
     indexed_chunks: int = 0
+    duplicate_kind: str | None = None
+    possible_duplicate_of: str | None = None
+    index_state: str | None = None
+    index_error: str | None = None
     document: DocumentResponse | None = None
     error: str | None = None
 
@@ -87,11 +101,14 @@ class SearchResultResponse(BaseModel):
     section: str | None
     text: str
     score: float
+    also_in_documents: list[str] = []
 
 
 class SearchResponse(BaseModel):
     query: str
     results: list[SearchResultResponse]
+    warnings: list[str] = []
+    unindexed_document_ids: list[str] = []
 
 
 class CitationResponse(BaseModel):
@@ -118,6 +135,7 @@ class QAResponse(BaseModel):
     provider: str
     used_fallback_mode: bool
     warnings: list[str] = []
+    unindexed_document_ids: list[str] = []
 
 
 class StructuredSummaryResponse(BaseModel):
@@ -164,3 +182,8 @@ class ComparisonResponse(BaseModel):
     disagreement_status: str = "not_assessed"
     conflicts: list[ConflictResponse] = []
     warnings: list[str] = []
+
+
+class ReindexResponse(BaseModel):
+    reindexed: list[str]
+    failed: dict[str, str]

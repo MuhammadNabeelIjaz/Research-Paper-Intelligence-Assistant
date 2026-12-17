@@ -19,7 +19,12 @@ def _utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _opt(row: sqlite3.Row, key: str, default=None):
+    return row[key] if key in row.keys() and row[key] is not None else default
+
+
 def _row_to_document(row: sqlite3.Row) -> Document:
+    raw_warnings = _opt(row, "quality_warnings")
     return Document(
         id=row["id"],
         filename=row["filename"],
@@ -34,6 +39,19 @@ def _row_to_document(row: sqlite3.Row) -> Document:
         error_message=row["error_message"],
         created_at=row["created_at"],
         updated_at=row["updated_at"],
+        quality_warnings=json.loads(raw_warnings) if raw_warnings else [],
+        pages_with_text=_opt(row, "pages_with_text"),
+        index_state=_opt(row, "index_state", "unknown"),
+        indexed_chunk_count=_opt(row, "indexed_chunk_count"),
+        index_error=_opt(row, "index_error"),
+        indexed_at=_opt(row, "indexed_at"),
+        title_source=_opt(row, "title_source"),
+        authors_source=_opt(row, "authors_source"),
+        year_source=_opt(row, "year_source"),
+        content_fingerprint=_opt(row, "content_fingerprint"),
+        shingle_sketch=_opt(row, "shingle_sketch"),
+        possible_duplicate_of=_opt(row, "possible_duplicate_of"),
+        duplicate_similarity=_opt(row, "duplicate_similarity"),
     )
 
 
@@ -74,9 +92,9 @@ class DocumentRepository:
                 INSERT INTO documents (
                     id, filename, file_path, sha256, file_size_bytes,
                     page_count, title, authors, year, status,
-                    error_message, created_at, updated_at
+                    error_message, created_at, updated_at, index_state
                 )
-                VALUES (?, ?, ?, ?, ?, NULL, NULL, NULL, NULL, ?, NULL, ?, ?)
+                VALUES (?, ?, ?, ?, ?, NULL, NULL, NULL, NULL, ?, NULL, ?, ?, 'not_indexed')
                 """,
                 (doc_id, filename, file_path, sha256, file_size_bytes, status.value, now, now),
             )
@@ -156,7 +174,11 @@ class DocumentRepository:
                 """
                 UPDATE documents
                 SET page_count = ?, title = ?, authors = ?, year = ?,
-                    status = ?, error_message = NULL, updated_at = ?
+                    status = ?, error_message = NULL, updated_at = ?,
+                    quality_warnings = ?, pages_with_text = ?,
+                    title_source = ?, authors_source = ?, year_source = ?,
+                    index_state = 'not_indexed', indexed_chunk_count = NULL,
+                    index_error = NULL, indexed_at = NULL
                 WHERE id = ?
                 """,
                 (
@@ -166,11 +188,36 @@ class DocumentRepository:
                     result.year,
                     DocumentStatus.READY.value,
                     now,
+                    json.dumps(result.warnings) if result.warnings else None,
+                    result.pages_with_text,
+                    result.title_source,
+                    result.authors_source,
+                    result.year_source,
                     doc_id,
                 ),
             )
             row = conn.execute("SELECT * FROM documents WHERE id = ?", (doc_id,)).fetchone()
         return _row_to_document(row)
+
+    def set_index_state(
+        self,
+        doc_id: str,
+        state: str,
+        *,
+        indexed_chunk_count: int | None = None,
+        error: str | None = None,
+    ) -> None:
+        """Record vector-index state. Deliberately does NOT bump updated_at (chunk writes guard on it)."""
+        indexed_at = _utc_now_iso() if state == "indexed" else None
+        with self._db.transaction() as conn:
+            conn.execute(
+                """
+                UPDATE documents
+                SET index_state = ?, indexed_chunk_count = ?, index_error = ?, indexed_at = ?
+                WHERE id = ?
+                """,
+                (state, indexed_chunk_count, error, indexed_at, doc_id),
+            )
 
     def get_pages(self, doc_id: str) -> list[DocumentPage]:
         """Return all extracted pages for a document ordered by page number."""
@@ -210,3 +257,62 @@ class DocumentRepository:
         with self._db.transaction() as conn:
             cursor = conn.execute("DELETE FROM documents WHERE id = ?", (doc_id,))
             return cursor.rowcount > 0
+
+    def update_metadata(
+        self,
+        doc_id: str,
+        *,
+        title: str | None,
+        authors: str | None,
+        year: int | None,
+        title_source: str | None,
+        authors_source: str | None,
+        year_source: str | None,
+    ) -> Document | None:
+        """Update bibliographic metadata only (no page/chunk change, so chunk guard is untouched)."""
+        with self._db.transaction() as conn:
+            conn.execute(
+                """
+                UPDATE documents
+                SET title = ?, authors = ?, year = ?,
+                    title_source = ?, authors_source = ?, year_source = ?
+                WHERE id = ?
+                """,
+                (title, authors, year, title_source, authors_source, year_source, doc_id),
+            )
+            row = conn.execute("SELECT * FROM documents WHERE id = ?", (doc_id,)).fetchone()
+        return _row_to_document(row) if row else None
+
+    def set_fingerprint(
+        self,
+        doc_id: str,
+        *,
+        content_fingerprint: str | None,
+        shingle_sketch: str | None,
+        possible_duplicate_of: str | None,
+        duplicate_similarity: float | None,
+    ) -> None:
+        """Persist content fingerprint, sketch and near-duplicate flag (no updated_at change)."""
+        with self._db.transaction() as conn:
+            conn.execute(
+                """
+                UPDATE documents
+                SET content_fingerprint = ?, shingle_sketch = ?,
+                    possible_duplicate_of = ?, duplicate_similarity = ?
+                WHERE id = ?
+                """,
+                (content_fingerprint, shingle_sketch, possible_duplicate_of, duplicate_similarity, doc_id),
+            )
+
+    def get_by_fingerprint(self, fingerprint: str, *, exclude_id: str | None = None) -> Document | None:
+        """Return a READY document with the same normalized-content fingerprint, if any."""
+        conn = self._db.connect()
+        try:
+            row = conn.execute(
+                "SELECT * FROM documents WHERE content_fingerprint = ? AND status = 'ready' AND id != ? "
+                "ORDER BY created_at ASC LIMIT 1",
+                (fingerprint, exclude_id or ""),
+            ).fetchone()
+            return _row_to_document(row) if row else None
+        finally:
+            conn.close()
