@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+import os
 import pymupdf
 import pytest
+
+
+# TestClient sends "Host: testserver"; the API allows only loopback names unless told otherwise (D10-09).
+os.environ["API_ALLOWED_HOSTS"] = "testserver"
 
 
 @pytest.fixture

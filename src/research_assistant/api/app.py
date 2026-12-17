@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import threading
 from dataclasses import asdict
 
@@ -33,6 +34,7 @@ from research_assistant.api.schemas import (
     StructuredSummaryResponse,
     UploadItemResponse,
 )
+from research_assistant.api.security import allowed_hosts, install_request_guard
 from research_assistant.chunking.exceptions import ChunkingError, DocumentNotReadyError
 from research_assistant.documents.exceptions import DocumentError, DocumentNotFoundError
 from research_assistant.documents.models import Document
@@ -87,6 +89,10 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
         description="REST API for PDF ingestion, semantic search, cited RAG Q&A, summaries, and comparison.",
     )
     app.state.container = app_container
+
+    install_request_guard(
+        app, allowed_hosts(app_container.settings.api_host, os.getenv("API_ALLOWED_HOSTS", ""))
+    )
 
     upload_lock = threading.Lock()
 
