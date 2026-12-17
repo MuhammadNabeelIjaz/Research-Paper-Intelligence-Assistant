@@ -84,6 +84,10 @@ class ChunkingService:
         _, chunks = self._chunk_repo.get_by_document_if_ready(document_id)
         return chunks
 
+    def restore_chunks(self, document_id: str, chunks: list[DocumentChunk]) -> None:
+        """Put back an earlier chunk set, keeping its ids so it still matches the stored vectors."""
+        self._chunk_repo.replace_chunks(document_id, chunks, keep_ids=True)
+
     def delete_chunks(self, document_id: str) -> int:
         """Delete persisted chunks for an existing document."""
         doc = self._doc_repo.get_by_id(document_id)

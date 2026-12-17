@@ -15,5 +15,9 @@ class VectorStoreError(SearchError):
     """Raised when vector store operations fail."""
 
 
+class IndexCompatibilityError(SearchError):
+    """The stored vectors and the configured embedding provider have different dimensions."""
+
+
 class DocumentNotIndexedError(SearchError):
     """Raised when a request is scoped to a document whose vectors are missing (HTTP 409)."""

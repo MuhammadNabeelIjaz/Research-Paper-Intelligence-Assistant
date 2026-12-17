@@ -12,7 +12,7 @@ from research_assistant.documents.models import DocumentStatus
 from research_assistant.documents.repository import DocumentRepository
 from research_assistant.search.embeddings import EmbeddingProvider
 from research_assistant.chunking.exceptions import DocumentNotReadyError
-from research_assistant.search.exceptions import DocumentNotIndexedError
+from research_assistant.search.exceptions import DocumentNotIndexedError, VectorStoreError
 from research_assistant.search.models import IndexResult, SearchOutcome, SearchResult
 from research_assistant.search.vector_store import ChromaVectorStore
 
@@ -44,7 +44,12 @@ class SearchService:
         if doc is None:
             raise DocumentNotFoundError(f"Document '{document_id}' was not found.")
 
+        previous_vectors = 0
+        previous_chunks = []
         try:
+            previous_vectors = self._store.count_by_document(document_id)
+            if force and previous_vectors:
+                previous_chunks = self._chunking.get_chunks(document_id) if doc.status == DocumentStatus.READY else []
             chunk_result = self._chunking.chunk_document(document_id, force=force)
             chunks = chunk_result.chunks
             indexable = list(chunks)
@@ -65,7 +70,15 @@ class SearchService:
             else:
                 logger.exception("Indexing failed for document '%s'", document_id)
                 error = "Indexing failed because of an internal error; see the server log."
-            self._doc_repo.set_index_state(document_id, "index_failed", indexed_chunk_count=0, error=error)
+            # D7-01: a failed re-index keeps the previous vectors, chunk rows and searchable state.
+            if previous_chunks:
+                self._chunking.restore_chunks(document_id, previous_chunks)
+            if previous_vectors and doc.index_state in ("indexed", "unknown"):
+                self._doc_repo.set_index_state(
+                    document_id, doc.index_state, indexed_chunk_count=previous_vectors, error=error
+                )
+            else:
+                self._doc_repo.set_index_state(document_id, "index_failed", indexed_chunk_count=0, error=error)
             raise
         self._doc_repo.set_index_state(document_id, "indexed", indexed_chunk_count=indexed)
         logger.info("Indexed %d chunks for document '%s' into vector store", indexed, document_id)
@@ -85,6 +98,21 @@ class SearchService:
     def remove_document(self, document_id: str) -> None:
         """Remove a document's vectors from the vector store."""
         self._store.delete_by_document(document_id)
+
+    def effective_index_state(self, doc) -> str:
+        """Check the recorded state against the vector store (D12-03). Read-only."""
+        if doc.status != DocumentStatus.READY or doc.index_state not in ("indexed", "unknown"):
+            return doc.index_state
+        try:
+            stored = self._store.count_by_document(doc.id)
+        except VectorStoreError:
+            logger.warning("Could not verify the vector index for document '%s'", doc.id, exc_info=True)
+            return doc.index_state
+        if stored == 0:
+            return "index_missing"
+        if doc.index_state == "indexed" and stored < (doc.indexed_chunk_count or 0):
+            return "index_incomplete"
+        return doc.index_state
 
     @staticmethod
     def _label(doc) -> str:
@@ -112,19 +140,22 @@ class SearchService:
                     raise DocumentNotReadyError(
                         f"Document '{doc_id}' is not READY (status={doc.status.value})."
                     )
-                state = doc.index_state
+                state = self.effective_index_state(doc)
                 if state in _UNSEARCHABLE_STATES:
                     raise DocumentNotIndexedError(
                         f"Document '{doc_id}' is not indexed (index_state={state}"
                         + (f": {doc.index_error}" if doc.index_error else "")
                         + f"). Re-index it with POST /documents/{doc_id}/index?force=true."
                     )
+                if state == "index_incomplete":
+                    warnings.append(_incomplete_warning(self._label(doc)))
             return unique, [], warnings
 
         ready = [d for d in docs.values() if d.status == DocumentStatus.READY]
-        states = {d.id: d.index_state for d in ready}
+        states = {d.id: self.effective_index_state(d) for d in ready}
         searchable = sorted(d.id for d in ready if states[d.id] not in _UNSEARCHABLE_STATES)
         skipped = [d for d in ready if states[d.id] in _UNSEARCHABLE_STATES]
+        warnings.extend(_incomplete_warning(self._label(d)) for d in ready if states[d.id] == "index_incomplete")
         if skipped:
             unindexed = sorted(d.id for d in skipped)
             names = "; ".join(f"{self._label(d)} ({states[d.id]})" for d in skipped[:5])
@@ -219,6 +250,10 @@ def _content_words(text: str) -> set[str]:
                 root = root[:-1] + ("i" if root[-1] == "y" else "")
             found.add(root)
     return found
+
+
+def _incomplete_warning(label: str) -> str:
+    return f"The search index for '{label}' is incomplete; results may miss passages. Re-index it."
 
 
 def _collapse_duplicates(hits: Sequence[SearchResult], top_k: int) -> list[SearchResult]:
