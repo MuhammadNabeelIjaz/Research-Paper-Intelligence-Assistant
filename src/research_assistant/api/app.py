@@ -37,7 +37,7 @@ from research_assistant.chunking.exceptions import ChunkingError, DocumentNotRea
 from research_assistant.documents.exceptions import DocumentError, DocumentNotFoundError
 from research_assistant.documents.models import Document
 from research_assistant.rag.exceptions import InsufficientPapersError, LLMProviderError, RAGError
-from research_assistant.search.exceptions import DocumentNotIndexedError, SearchError
+from research_assistant.search.exceptions import DocumentNotIndexedError, IndexCompatibilityError, SearchError
 
 logger = logging.getLogger(__name__)
 
@@ -69,6 +69,15 @@ def _to_doc_response(doc: Document) -> DocumentResponse:
     )
 
 
+def _checked_response(c: AppContainer, doc):
+    """Document response whose index_state reflects what the vector store really holds (D12-03)."""
+    response = _to_doc_response(doc)
+    response.index_state = c.search_service.effective_index_state(doc)
+    if response.index_state == "index_missing":
+        response.index_error = "Search index entries are missing. Re-index this paper."
+    return response
+
+
 def create_app(container: AppContainer | None = None) -> FastAPI:
     """Create and configure the FastAPI application."""
     app_container = container or build_container()
@@ -91,6 +100,10 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
 
     @app.exception_handler(DocumentNotIndexedError)
     async def _not_indexed_handler(_: Request, exc: DocumentNotIndexedError) -> JSONResponse:
+        return JSONResponse(status_code=409, content={"detail": str(exc)})
+
+    @app.exception_handler(IndexCompatibilityError)
+    async def _incompatible_index_handler(_: Request, exc: IndexCompatibilityError) -> JSONResponse:
         return JSONResponse(status_code=409, content={"detail": str(exc)})
 
     @app.exception_handler(InsufficientPapersError)
@@ -187,12 +200,12 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
     @app.get("/documents", response_model=list[DocumentResponse])
     def list_documents() -> list[DocumentResponse]:
         c: AppContainer = app.state.container
-        return [_to_doc_response(d) for d in c.doc_service.list_documents()]
+        return [_checked_response(c, d) for d in c.doc_service.list_documents()]
 
     @app.get("/documents/{document_id}", response_model=DocumentResponse)
     def get_document(document_id: str) -> DocumentResponse:
         c: AppContainer = app.state.container
-        return _to_doc_response(c.doc_service.get_document(document_id))
+        return _checked_response(c, c.doc_service.get_document(document_id))
 
     @app.get("/documents/{document_id}/pages", response_model=list[DocumentPageResponse])
     def get_document_pages(document_id: str) -> list[DocumentPageResponse]:

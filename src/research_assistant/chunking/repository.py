@@ -59,6 +59,7 @@ class ChunkRepository:
         chunks: Sequence[DocumentChunk],
         *,
         expected_updated_at: str | None = None,
+        keep_ids: bool = False,
     ) -> list[DocumentChunk]:
         """Atomically validate, delete prior chunks, and insert new chunks for document_id."""
         _validate_incoming_chunks(document_id, chunks)
@@ -93,7 +94,7 @@ class ChunkRepository:
                     """,
                     [
                         (
-                            str(uuid.uuid4()),
+                            chunk.id if keep_ids else str(uuid.uuid4()),
                             document_id,
                             chunk.chunk_index,
                             chunk.text,

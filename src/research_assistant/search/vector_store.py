@@ -10,7 +10,7 @@ import chromadb
 
 from research_assistant.chunking.models import DocumentChunk
 from research_assistant.documents.models import Document
-from research_assistant.search.exceptions import VectorStoreError
+from research_assistant.search.exceptions import IndexCompatibilityError, VectorStoreError
 from research_assistant.search.models import SearchResult
 
 
@@ -43,14 +43,17 @@ class ChromaVectorStore:
         chunks: Sequence[DocumentChunk],
         embeddings: Sequence[list[float]],
     ) -> int:
-        """Replace the document's vectors with the given chunks."""
+        """Upsert all current chunks, then delete the document's stale vectors.
+
+        Nothing is deleted unless the new vectors were written (D7-01)."""
         if len(chunks) != len(embeddings):
             raise VectorStoreError("Chunks and embeddings count mismatch.")
 
         collection = self._get_collection()
-        self.delete_by_document(document.id)
         if not chunks:
+            self.delete_by_document(document.id)
             return 0
+        self._require_compatible(len(embeddings[0]))
 
         ids: list[str] = []
         documents: list[str] = []
@@ -84,7 +87,18 @@ class ChromaVectorStore:
                 metadatas=metadatas,
             )
         except Exception as exc:
+            if "dimension" in str(exc).lower():
+                # An emptied collection keeps its old dimension and cannot be probed beforehand.
+                raise IndexCompatibilityError(_incompatible_message(None, len(embeddings[0]))) from exc
             raise VectorStoreError("Failed to upsert chunks into ChromaDB.") from exc
+        try:
+            current = set(ids)
+            stored = collection.get(where={"document_id": document.id}, include=[])["ids"]
+            stale = [i for i in stored if i not in current]
+            if stale:
+                collection.delete(ids=stale)
+        except Exception as exc:
+            raise VectorStoreError("Failed to remove stale vectors from ChromaDB.") from exc
         return len(ids)
 
     def delete_by_document(self, document_id: str) -> None:
@@ -102,6 +116,28 @@ class ChromaVectorStore:
             return int(collection.count())
         except Exception as exc:
             raise VectorStoreError("Failed to count vectors in ChromaDB.") from exc
+
+    def count_by_document(self, document_id: str) -> int:
+        """Return how many vectors are stored for one document."""
+        collection = self._get_collection()
+        try:
+            return len(collection.get(where={"document_id": document_id}, include=[])["ids"])
+        except Exception as exc:
+            raise VectorStoreError("Failed to read document vectors from ChromaDB.") from exc
+
+    def dimension(self) -> int | None:
+        """Return the dimension of the stored vectors, or None when the store is empty."""
+        collection = self._get_collection()
+        try:
+            got = collection.get(limit=1, include=["embeddings"])
+            return len(got["embeddings"][0]) if got["ids"] else None
+        except Exception as exc:
+            raise VectorStoreError("Failed to inspect the ChromaDB vector store.") from exc
+
+    def _require_compatible(self, dimension: int) -> None:
+        stored = self.dimension()
+        if stored is not None and stored != dimension:
+            raise IndexCompatibilityError(_incompatible_message(stored, dimension))
 
     def update_document_metadata(self, document: Document) -> int:
         """Re-sync title/year metadata of a document's existing vectors (after a metadata refresh)."""
@@ -145,6 +181,7 @@ class ChromaVectorStore:
         total = self.count()
         if total == 0:
             return []
+        self._require_compatible(len(query_embedding))
 
         clauses: list[dict[str, Any]] = []
         if document_ids:
@@ -200,3 +237,12 @@ class ChromaVectorStore:
                 )
             )
         return results
+
+
+def _incompatible_message(stored: int | None, current: int) -> str:
+    old = f"{stored}-dimensional" if stored else "differently sized"
+    return (
+        f"Vector index is incompatible with the embedding provider: the index holds {old} vectors, "
+        f"the provider produces {current}. Nothing was deleted. Restore the previous EMBEDDING_PROVIDER, "
+        "or set CHROMA_PERSIST_DIR to a new empty folder and run POST /documents/reindex."
+    )
