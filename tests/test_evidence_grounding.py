@@ -75,3 +75,33 @@ def test_summary_and_compare_reject_invented_values(tmp_path: Path):
     methods = next(r for r in comparison.rows if r.dimension == "Methods")
     assert "Invented" not in methods.values_by_paper[ids[0]]
     assert "99" not in comparison.synthesis and len(comparison.warnings) == 2
+
+
+# Stage 14 Batch 6: distortions that word overlap alone accepted.
+@pytest.mark.parametrize("source,claim", [
+    ("BERT outperforms GPT on the SQuAD benchmark.", "GPT outperforms BERT on the SQuAD benchmark"),
+    ("The system reached recall of 81 percent and precision of 64 percent.",
+     "The system reached recall of 64 percent and precision of 81 percent"),
+    ("The system reached recall of 81 percent and precision of 64 percent.",
+     "The system reached precision of 81 percent"),
+    ("Dropout increased validation accuracy in all runs.", "Dropout decreased validation accuracy in all runs"),
+    ("Latency was higher than the baseline latency.", "Latency was lower than the baseline latency"),
+    ("The method may reduce memory use on some datasets.", "The method reduces memory use on all datasets"),
+    ("Smoking was associated with lower sleep quality.", "Smoking causes lower sleep quality"),
+])
+def test_distorted_paraphrases_are_rejected(source, claim):
+    assert supporting_passages(f"{claim} [p. 1].", [Passage(source, 1, 1)]) is None
+
+
+@pytest.mark.parametrize("source,claim", [
+    ("BERT outperforms GPT on the SQuAD benchmark.", "On the SQuAD benchmark, BERT outperforms GPT"),
+    ("The system reached recall of 81 percent and precision of 64 percent.",
+     "The system reached 81 percent recall and 64 percent precision"),
+    ("The system reached recall of 81 percent and precision of 64 percent.",
+     "Precision was 64 percent and recall was 81 percent for the system"),
+    ("Dropout increased validation accuracy in all runs.", "In all runs, validation accuracy increased with dropout"),
+    ("The method may reduce memory use on some datasets.", "On some datasets the method may reduce memory use"),
+    ("Latency was higher than the baseline latency.", "The latency exceeded the baseline latency"),
+])
+def test_valid_paraphrases_still_pass(source, claim):
+    assert supporting_passages(f"{claim} [p. 1].", [Passage(source, 1, 1)]) is not None

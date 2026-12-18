@@ -1,7 +1,8 @@
 """D9-01: check that model text is supported by the passages it cites.
 
 A lexical check: it rejects uncited claims, wrong papers/pages, and numbers, names or wording that
-the cited passages do not contain. It does not understand meaning, so other distortions pass."""
+the cited passages do not contain, plus some common distortions (reversed direction, overstatement,
+dropped hedge, swapped subjects or numbers). It does not understand meaning, so other distortions pass."""
 
 from __future__ import annotations
 
@@ -24,6 +25,80 @@ _SENTENCE_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z\"'(])")
 _NUMBER_RE = re.compile(r"\d+(?:[.,]\d+)*")
 _NAME_RE = re.compile(r"\b[A-Za-z]*[A-Z][A-Za-z0-9-]*\b")
 _NEGATION_RE = re.compile(r"(?i)\b(?:not|no|never|without|cannot|neither|nor)\b|n't\b")
+# Reject-only checks against the closest source sentence.
+_OPPOSITES = [
+    (re.compile(a), re.compile(b)) for a, b in (
+        (r"\b(?:increas\w*|higher|greater|more|rise[sn]?|rose|exceed\w*)\b",
+         r"\b(?:decreas\w*|lower\w*|less|fewer|smaller|reduc\w*|drop(?:s|ped)?|f[ae]ll(?:s|en)?)\b"),
+        (r"\b(?:better|best)\b", r"\b(?:worse|worst)\b"),
+    )
+]
+_STRONG = [re.compile(rf"\b(?:{w})\b") for w in (
+    "all|every", "always", "only", "first", "best", "caus(?:e|es|ed|ing)", "prov(?:e|es|ed|en)", "guarantee[sd]?",
+    "significant(?:ly)?",
+)]
+_HEDGE_RE = re.compile(r"\b(?:may|might|could|possibly|perhaps|suggests?|some|sometimes|likely)\b")
+_RELATION_RE = re.compile(r"(outperform|exceed|surpass|beat|than|preced|replac|caus|predict)\w*")
+
+
+def _words(text: str) -> list[str]:
+    return re.findall(r"\d+(?:[.,]\d+)*|[a-z]+", text.lower())
+
+
+def _numbers_moved(claim: list[str], source: list[str]) -> bool:
+    """True if neither the word before nor the word after each number keeps it with the same number."""
+    numbers = {w for w in source if w[0].isdigit()}
+    if len(numbers) < 2 or f" {' '.join(claim)} " in f" {' '.join(source)} ":
+        return False
+    skip = ev.STOPWORDS | {"percent", "percentage"}
+    content = [w for w in claim if w[0].isdigit() or (w not in skip and w in source)]
+
+    def bound(word: str, number: str) -> bool:
+        """Is this number (or a tie) the closest one to the word in the source?"""
+        gaps = {n: min(abs(i - j) for i, a in enumerate(source) if a == word
+                       for j, b in enumerate(source) if b == n) for n in numbers}
+        return number in gaps and gaps[number] == min(gaps.values())
+
+    def keeps(step: int) -> bool:
+        return all(
+            0 <= i + step < len(content) and not content[i + step][0].isdigit()
+            and bound(content[i + step], w)
+            for i, w in enumerate(content) if w in numbers
+        )
+
+    return not (keeps(-1) or keeps(1))
+
+
+def _roles_swapped(claim: list[str], source: list[str]) -> bool:
+    """True if words on opposite sides of a relation word (A outperforms B) changed sides."""
+    for i, word in enumerate(claim):
+        match = _RELATION_RE.fullmatch(word)
+        if not match:
+            continue
+        for j, other in enumerate(source):
+            if not other.startswith(match[1]):
+                continue
+            left, right = set(source[:j]) - ev.STOPWORDS, set(source[j + 1:]) - ev.STOPWORDS
+            before, after = set(claim[:i]), set(claim[i + 1:])
+            if before & (right - left) and after & (left - right):
+                return True
+    return False
+
+
+def _distorts(claim: str, sentence: str, source_text: str) -> bool:
+    if _norm(claim) == _norm(sentence):  # copied word for word
+        return False
+    low, near, everything = claim.lower(), sentence.lower(), source_text.lower()
+    for up, down in _OPPOSITES:
+        for said, opposite in ((up, down), (down, up)):
+            if said.search(low) and not said.search(near) and opposite.search(near):
+                return True
+    if any(w.search(low) and not w.search(everything) for w in _STRONG):
+        return True
+    if _HEDGE_RE.search(near) and not _HEDGE_RE.search(low):
+        return True
+    words, source = (_words(_CITE_RE.sub(" ", x)) for x in (claim, sentence))  # reference markers are not data
+    return _numbers_moved(words, source) or _roles_swapped(words, source)
 
 
 @dataclass(frozen=True)
@@ -75,7 +150,7 @@ def _claim_supported(claim: str, sources: Sequence[Passage]) -> bool:
     best = max(_SENTENCE_RE.split(" ".join(text.split())), key=lambda s: len(set(words) & set(ev.tokens(s))))
     if bool(_NEGATION_RE.search(claim)) != bool(_NEGATION_RE.search(best)):
         return False
-    return True
+    return not _distorts(claim, best, text)
 
 
 def supporting_passages(answer: str, passages: Sequence[Passage]) -> list[int] | None:
