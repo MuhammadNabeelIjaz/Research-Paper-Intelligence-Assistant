@@ -166,6 +166,43 @@ def main() -> None:
                         del st.session_state["confirm_delete"]
                         st.rerun()
 
+        # D13-12: rejected uploads are listed apart from the library.
+        quarantine = _api_request("GET", "/quarantine")
+        entries = (quarantine or {}).get("entries") or []
+        if entries:
+            used, limit = quarantine["used_bytes"] / 1048576, quarantine["max_bytes"] / 1048576
+            st.subheader(f"Quarantine ({len(entries)})")
+            st.caption(
+                f"Rejected uploads. Not searched or cited. Kept until you delete them. "
+                f"{used:.1f} of {limit:.0f} MB used, {len(entries)} of {quarantine['max_files']} files."
+            )
+        for entry in entries:
+            col1, col2, col3 = st.columns([6, 2, 2])
+            with col1:
+                st.markdown(f"**{md_safe(entry['filename'])}**")
+                st.caption(md_safe(entry["reason"]))
+            with col2:
+                if entry["retryable"] and st.button("Retry", key=f"qretry_{entry['id']}"):
+                    res = _api_request("POST", f"/quarantine/{entry['id']}/retry")
+                    if res:
+                        kind = "success" if res["status"] == "restored" else "warning"
+                        st.session_state["flash"] = [(kind, md_safe(f"{entry['filename']}: {res['message']}"))]
+                    st.rerun()
+            with col3:
+                if st.session_state.get("confirm_quarantine") != entry["id"]:
+                    if st.button("Delete", key=f"qdel_{entry['id']}"):
+                        st.session_state["confirm_quarantine"] = entry["id"]
+                        st.rerun()
+                else:
+                    st.caption("Delete this file permanently?")
+                    if st.button("Yes, delete", key=f"qyes_{entry['id']}"):
+                        _api_request("DELETE", f"/quarantine/{entry['id']}")
+                        del st.session_state["confirm_quarantine"]
+                        st.rerun()
+                    if st.button("Cancel", key=f"qno_{entry['id']}"):
+                        del st.session_state["confirm_quarantine"]
+                        st.rerun()
+
     with tab_search:
         st.subheader("Semantic Search")
         query = st.text_input("Search query", placeholder="e.g., attention mechanism evaluation metrics")
