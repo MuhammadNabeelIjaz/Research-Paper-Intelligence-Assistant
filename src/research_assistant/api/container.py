@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from research_assistant.rag.llm import GroundedExtractiveFallbackProvider
+from research_assistant.rag.verifier import LLMClaimVerifier
 from research_assistant.chunking import ChunkRepository, ChunkingService
 from research_assistant.core.config import Settings, get_settings
 from research_assistant.core.logging_config import configure_logging
@@ -76,7 +78,20 @@ def build_container(
         model=cfg.llm_model,
         base_url=cfg.llm_base_url,
     )
-    rag_service = RAGService(doc_repo, chunk_service, search_service, llm)
+    verifier = None
+    if cfg.grounding_verifier == "llm" and not isinstance(llm, GroundedExtractiveFallbackProvider):
+        judge = llm
+        if cfg.verifier_llm_provider:
+            judge = create_llm_provider(
+                cfg.verifier_llm_provider,
+                api_key=cfg.verifier_llm_api_key,
+                model=cfg.verifier_llm_model,
+                base_url=cfg.verifier_llm_base_url,
+            )
+            if isinstance(judge, GroundedExtractiveFallbackProvider):
+                raise ValueError("VERIFIER_LLM_PROVIDER must be a real model provider.")
+        verifier = LLMClaimVerifier(judge)
+    rag_service = RAGService(doc_repo, chunk_service, search_service, llm, verifier)
 
     return AppContainer(
         settings=cfg,

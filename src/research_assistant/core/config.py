@@ -35,6 +35,11 @@ class Settings:
     llm_base_url: str | None = None
     api_host: str = "127.0.0.1"
     api_port: int = 8000
+    grounding_verifier: str = "off"  # "llm" adds a second model call that checks claims (D9-01)
+    verifier_llm_provider: str | None = None  # unset: same provider, key, model and URL as the main model
+    verifier_llm_model: str | None = None
+    verifier_llm_api_key: str | None = None
+    verifier_llm_base_url: str | None = None
 
     @property
     def max_pdf_size_bytes(self) -> int:
@@ -123,7 +128,16 @@ def get_settings(env_file: Path | str | None = None) -> Settings:
     if not (1 <= api_port <= 65535):
         raise ValueError(f"Invalid API_PORT '{api_port}'. Must be between 1 and 65535.")
 
+    grounding_verifier = os.getenv("GROUNDING_VERIFIER", "off").strip().lower() or "off"
+    if grounding_verifier not in ("off", "llm"):
+        raise ValueError(f"Invalid GROUNDING_VERIFIER '{grounding_verifier}'. Must be 'off' or 'llm'.")
+
     return Settings(
+        grounding_verifier=grounding_verifier,
+        **{
+            f"verifier_llm_{k}": os.getenv(f"VERIFIER_LLM_{k.upper()}", "").strip() or None
+            for k in ("provider", "model", "api_key", "base_url")
+        },
         app_name=app_name,
         app_env=app_env,
         log_level=log_level,

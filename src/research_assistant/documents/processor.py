@@ -585,6 +585,15 @@ def _looks_unreadable(text: str) -> bool:
     return bad >= _UNREADABLE_MIN_COUNT and bad >= len(text) * _UNREADABLE_MIN_RATIO
 
 
+def _has_hidden_text(page: pymupdf.Page) -> bool:
+    """Invisible (render mode 3 or zero opacity) or pure white text. It is kept, and reported (D10-05)."""
+    return any(
+        (span["type"] == 3 or span["opacity"] == 0 or all(c >= 0.99 for c in span["color"]))
+        and any(chr(ch[0]).strip() for ch in span["chars"])
+        for span in page.get_texttrace()
+    )
+
+
 def _quality_warnings(page_texts: list[str], is_repaired: bool) -> list[str]:
     """Ingestion-quality warnings (F1). A repair flag alone is not a warning if every page has text."""
     empty = [i + 1 for i, t in enumerate(page_texts) if not t.strip()]
@@ -672,8 +681,11 @@ def extract_pdf_content(file_path: Path) -> ExtractionResult:
         raw_cleaned_texts: list[str] = []
         page_headings: list[list[str]] = []
         margins: list[tuple[set[str], set[str]]] = []
+        hidden_pages: list[int] = []
         for idx in range(doc.page_count):
             page = doc.load_page(idx)
+            if _has_hidden_text(page):
+                hidden_pages.append(idx + 1)
             raw_text = _extract_page_text_in_reading_order(page)
             raw_cleaned_texts.append(clean_extracted_text(raw_text))
             margins.append(_margin_line_keys(page))
@@ -687,6 +699,11 @@ def extract_pdf_content(file_path: Path) -> ExtractionResult:
             )
 
         warnings = _quality_warnings(final_texts, bool(getattr(doc, "is_repaired", False)))
+        if hidden_pages:
+            warnings.append(
+                f"Pages {_page_ranges(hidden_pages)} contain invisible or white text. It may be hidden from readers "
+                "but is used in search and answers."
+            )
         if removed_lines:
             shown = "; ".join(f"'{line}'" for line in removed_lines)
             warnings.append(f"Removed repeated page header/footer text: {shown}.")

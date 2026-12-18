@@ -17,6 +17,7 @@ from research_assistant.rag.exceptions import InsufficientPapersError, LLMProvid
 from research_assistant.rag.llm import GroundedExtractiveFallbackProvider, LLMProvider
 from research_assistant.rag import evidence as ev
 from research_assistant.rag.grounding import Passage, supporting_passages
+from research_assistant.rag.verifier import LLMClaimVerifier
 from research_assistant.rag.models import (
     Citation,
     ComparisonResult,
@@ -25,6 +26,7 @@ from research_assistant.rag.models import (
     RAGAnswer,
     StructuredSummary,
 )
+from research_assistant.rag.prompts import delimit
 from research_assistant.rag.prompts import (
     COMPARISON_SYSTEM_PROMPT,
     QA_SYSTEM_PROMPT,
@@ -47,6 +49,7 @@ _SUMMARY_FIELDS: tuple[str, ...] = (
 _TOKEN_RE = re.compile(r"[a-z0-9]+")
 
 _UNSUPPORTED = "was not supported by the passages it cited, so extracted text is shown instead"
+_UNCONFIRMED = "could not be confirmed by the second-model check, so extracted text is shown instead"
 _MISSING = ("Not found in paper", "Not specified")
 
 
@@ -109,6 +112,22 @@ def _citation_from_chunk(doc: Document, chunk: DocumentChunk, focus: str = "") -
     )
 
 
+_AGREEMENT_RE = re.compile(r"(?i)\b(?:agree[sd]?|agreement|consistent|consensus|concur\w*|no (?:conflict|disagreement))\b")
+
+
+def _quote_citations(item: dict, docs: Sequence[Document], sources: dict[str, list[DocumentChunk]]) -> list[Citation]:
+    """The passage that holds each quoted side of a reported conflict."""
+    found = []
+    for side in ("a", "b"):
+        doc = next(d for d in docs if d.id == item[f"paper_{side}"])
+        quote = " ".join(re.findall(r"\w+", item[f"evidence_{side}"].lower()))
+        for chunk in sources[doc.id]:
+            if quote in " ".join(re.findall(r"\w+", chunk.text.lower())):
+                found.append(_citation_from_chunk(doc, chunk, item[f"evidence_{side}"]))
+                break
+    return found
+
+
 def _format_page_label(page_start: int, page_end: int) -> str:
     return f"p. {page_start}" if page_start == page_end else f"pp. {page_start}-{page_end}"
 
@@ -140,11 +159,13 @@ class RAGService:
         chunking_service: ChunkingService,
         search_service: SearchService,
         llm_provider: LLMProvider,
+        verifier: LLMClaimVerifier | None = None,
     ) -> None:
         self._doc_repo = document_repository
         self._chunking = chunking_service
         self._search = search_service
         self._llm = llm_provider
+        self._verifier = verifier
 
     def _require_ready_doc(self, document_id: str) -> Document:
         doc = self._doc_repo.get_by_id(document_id)
@@ -258,7 +279,7 @@ class RAGService:
             label = hit.title or hit.filename
             pages = _format_page_label(hit.page_start, hit.page_end)
             sec = f" | Section: {hit.section}" if hit.section else ""
-            context_blocks.append(f"[{idx}] {label} ({pages}{sec}):\n{hit.text}")
+            context_blocks.append(f"[{idx}] {label} ({pages}{sec}):\n{delimit(hit.text)}")
 
         user_prompt = (
             f"Question: {cleaned_q}\n\n"
@@ -293,6 +314,10 @@ class RAGService:
             answer_text,
             [Passage(h.text, h.page_start, h.page_end, (h.title or "", h.filename)) for h in relevant],
         )
+        reason = _UNSUPPORTED
+        if used is not None and self._verifier is not None:
+            if not self._verifier.verify([(answer_text, [relevant[i].text for i in used])])[0]:
+                used, reason = None, _UNCONFIRMED
         if used is None:  # D9-01 (also covers an empty reply, D12-04)
             logger.warning("Unsupported answer from '%s' replaced by extractive Q&A.", self._llm.name)
             return RAGAnswer(
@@ -302,7 +327,7 @@ class RAGService:
                 has_sufficient_evidence=True,
                 provider=self._llm.name,
                 used_fallback_mode=True,
-                warnings=warnings + [f"The model's answer {_UNSUPPORTED}."],
+                warnings=warnings + [f"The model's answer {reason}."],
                 unindexed_document_ids=outcome.unindexed_document_ids,
             )
         return RAGAnswer(
@@ -348,7 +373,7 @@ class RAGService:
 
             context = "\n\n".join(
                 f"[{_format_page_label(c.page_start, c.page_end)}"
-                f"{f', {c.section}' if c.section else ''}] {c.text}"
+                f"{f', {c.section}' if c.section else ''}] {delimit(c.text)}"
                 for c in selected_chunks
             )
             try:
@@ -359,7 +384,9 @@ class RAGService:
                 parsed = _extract_json_object(raw)
                 if parsed:
                     passages = [_passage(doc, c) for c in selected_chunks]
-                    rejected, omitted = [], []
+                    rejected, omitted, unconfirmed = [], [], []
+                    extracted = (dict(field_values), dict(field_citations))
+                    accepted: dict[str, list[str]] = {}
                     for key in _SUMMARY_FIELDS:
                         val = parsed.get(key)
                         val = val.strip() if isinstance(val, str) else ""
@@ -372,10 +399,22 @@ class RAGService:
                                 continue
                             field_values[key] = val
                             field_citations[key] = [_citation_from_chunk(doc, selected_chunks[i], val) for i in used]
+                            accepted[key] = [selected_chunks[i].text for i in used]
                         else:
                             omitted.append(key)
                             continue
                         used_provider = self._llm.name
+                    if self._verifier is not None and accepted:
+                        verdicts = self._verifier.verify([(field_values[k], p) for k, p in accepted.items()])
+                        for key, ok in zip(list(accepted), verdicts):
+                            if not ok:
+                                field_values[key], field_citations[key] = extracted[0][key], extracted[1][key]
+                                unconfirmed.append(key)
+                        if not any(verdicts) and not any(field_values[k].rstrip(".") in _MISSING and not field_citations[k]
+                                                         and extracted[0][k] != field_values[k] for k in _SUMMARY_FIELDS):
+                            used_provider = "extractive-fallback"  # nothing from the model is shown
+                    if unconfirmed:
+                        warnings.append(f"Model text for {', '.join(unconfirmed)} {_UNCONFIRMED}.")
                     if rejected:
                         warnings.append(f"Model text for {', '.join(rejected)} {_UNSUPPORTED}.")
                     if omitted:
@@ -521,11 +560,13 @@ class RAGService:
                     c for c in chunks_by_doc[doc.id]
                     if f"[{_format_page_label(c.page_start, c.page_end)}] {c.text}" in texts
                 ]
-                prompt_parts.append(f"\nPaper {doc.id} ({paper_titles[doc.id]}):\n" + "\n".join(f"- {t}" for t in texts))
+                prompt_parts.append(f"\nPaper {doc.id} ({paper_titles[doc.id]}):\n" + "\n".join(f"- {delimit(t)}" for t in texts))
             try:
                 raw = self._llm.generate(COMPARISON_SYSTEM_PROMPT, "\n".join(prompt_parts))
                 parsed = _extract_json_object(raw)
                 if parsed:
+                    accepted_cells: list[tuple] = []  # (row, doc_id, old value, old citations, passages)
+                    model_synthesis: list[str] = []
                     parsed_rows = parsed.get("rows")
                     if isinstance(parsed_rows, list):
                         row_by_dim = {r.dimension.lower(): r for r in rows}
@@ -550,6 +591,10 @@ class RAGService:
                                 if used is None:
                                     warnings.append(f"Model text for {target_row.dimension} ({paper_titles[doc_id]}) {_UNSUPPORTED}.")
                                     continue
+                                accepted_cells.append((
+                                    target_row, doc_id, target_row.values_by_paper[doc_id],
+                                    target_row.citations_by_paper[doc_id], [sources[doc_id][i].text for i in used],
+                                ))
                                 target_row.values_by_paper[doc_id] = val.strip()
                                 target_row.citations_by_paper[doc_id] = [
                                     _citation_from_chunk(doc, sources[doc_id][i], val) for i in used
@@ -560,7 +605,20 @@ class RAGService:
                         if cited is None:
                             warnings.append(f"The model's synthesis {_UNSUPPORTED}.")
                         else:
-                            synthesis = parsed["synthesis"].strip()
+                            model_synthesis = [everything[i].text for i in cited]
+                            template, synthesis = synthesis, parsed["synthesis"].strip()
+                    if self._verifier is not None:
+                        claims = [(row.values_by_paper[d], p) for row, d, _, _, p in accepted_cells]
+                        if model_synthesis:
+                            claims.append((synthesis, model_synthesis))
+                        verdicts = self._verifier.verify(claims)
+                        for (row, d, old, old_cites, _), ok in zip(accepted_cells, verdicts):
+                            if not ok:
+                                row.values_by_paper[d], row.citations_by_paper[d] = old, old_cites
+                                warnings.append(f"Model text for {row.dimension} ({paper_titles[d]}) {_UNCONFIRMED}.")
+                        if model_synthesis and not verdicts[-1]:
+                            synthesis, model_synthesis = template, []
+                            warnings.append(f"The model's synthesis {_UNCONFIRMED}.")
                     used_provider = self._llm.name
                     if "conflicts" not in parsed and parsed.get("disagreements"):
                         text = str(parsed["disagreements"]).strip()
@@ -572,6 +630,17 @@ class RAGService:
                         status = "llm_reported_unverified"
                     if "conflicts" in parsed:
                         validated = ev.validate_conflicts(parsed.get("conflicts"), llm_passages)
+                        if validated.kept and self._verifier is not None:  # D9-11: do the quotes conflict?
+                            verdicts = self._verifier.verify([
+                                (f"These two statements contradict each other. A: {i['evidence_a']} B: {i['evidence_b']}",
+                                 [i["evidence_a"], i["evidence_b"]])
+                                for i in validated.kept
+                            ])
+                            dropped = verdicts.count(False)
+                            validated.kept = [i for i, ok in zip(validated.kept, verdicts) if ok]
+                            validated.dropped += dropped
+                            if dropped:
+                                warnings.append(f"{dropped} conflict(s) reported by the model could not be verified.")
                         if validated.kept:
                             for item in validated.kept:
                                 conflicts.append(
@@ -579,6 +648,7 @@ class RAGService:
                                         kind="llm_validated",
                                         paper_ids=[item["paper_a"], item["paper_b"]],
                                         description=f"Reported by the model; quotes found in the papers. A: \"{item['evidence_a']}\" / B: \"{item['evidence_b']}\"",
+                                        citations=_quote_citations(item, docs, sources),  # D9-11
                                     )
                                 )
                             status = "llm_conflicts_found"
@@ -592,6 +662,9 @@ class RAGService:
                                 "The language model found no conflicting findings in the excerpts it examined "
                                 "(limited to the retrieved passages; absence of conflict is not guaranteed)."
                             )
+                    if model_synthesis and conflicts and _AGREEMENT_RE.search(synthesis):  # D11-04
+                        synthesis = template
+                        warnings.append("The model's synthesis said the papers agree although a conflict was found; it was removed.")
             except LLMProviderError:
                 logger.warning("LLM comparison failed; using extractive comparison table.")
                 warnings.append("The language model request failed; this is the extractive comparison.")
