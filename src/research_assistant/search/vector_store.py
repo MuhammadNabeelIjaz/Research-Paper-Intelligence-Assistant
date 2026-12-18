@@ -90,17 +90,21 @@ class ChromaVectorStore:
             metadatas.append(meta)
 
         try:
-            collection.upsert(
-                ids=ids,
-                embeddings=list(embeddings),
-                documents=documents,
-                metadatas=metadatas,
-            )
+            vectors = list(embeddings)
+            step = self._client.get_max_batch_size()  # D10-07
+            for i in range(0, len(ids), step):
+                collection.upsert(
+                    ids=ids[i:i + step],
+                    embeddings=vectors[i:i + step],
+                    documents=documents[i:i + step],
+                    metadatas=metadatas[i:i + step],
+                )
         except Exception as exc:
             if "dimension" in str(exc).lower():
                 # An emptied collection keeps its old dimension and cannot be probed beforehand.
                 raise IndexCompatibilityError(_incompatible_message(None, len(embeddings[0]))) from exc
             raise VectorStoreError("Failed to upsert chunks into ChromaDB.") from exc
+
         try:
             current = set(ids)
             stored = collection.get(where={"document_id": document.id}, include=[])["ids"]

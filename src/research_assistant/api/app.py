@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
-import logging
 import os
+
+import logging
+import sqlite3
 import threading
 from dataclasses import asdict
 
-from fastapi import Depends, FastAPI, File, Query, Request, UploadFile
+from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
@@ -19,6 +21,7 @@ from research_assistant.api.schemas import (
     CitationResponse,
     CompareRequest,
     ConflictResponse,
+    ReindexResponse,
     ComparisonResponse,
     ComparisonRowResponse,
     DocumentPageResponse,
@@ -27,7 +30,6 @@ from research_assistant.api.schemas import (
     IndexResponse,
     QARequest,
     QAResponse,
-    ReindexResponse,
     SearchRequest,
     SearchResponse,
     SearchResultResponse,
@@ -83,6 +85,9 @@ def _checked_response(c: AppContainer, doc):
     return response
 
 
+MAX_FILES_PER_UPLOAD = 20
+
+
 def create_app(container: AppContainer | None = None) -> FastAPI:
     """Create and configure the FastAPI application."""
     app_container = container or build_container()
@@ -101,6 +106,15 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
     )
 
     upload_lock = threading.Lock()
+    app_container.doc_service.fail_interrupted()
+
+    @app.exception_handler(sqlite3.Error)
+    async def _database_error_handler(_: Request, exc: sqlite3.Error) -> JSONResponse:
+        logger.error("Database error: %s", exc)
+        return JSONResponse(
+            status_code=503,
+            content={"detail": "The database is unavailable (locked or damaged). Try again, or restore it from a backup."},
+        )
 
     @app.exception_handler(DocumentNotFoundError)
     async def _not_found_handler(_: Request, exc: DocumentNotFoundError) -> JSONResponse:
@@ -149,6 +163,7 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
     @app.get("/health", response_model=HealthResponse)
     def health() -> HealthResponse:
         c: AppContainer = app.state.container
+        c.doc_repo.get_by_id("health-check")  # D12-05: a locked or damaged database answers 503
         return HealthResponse(
             status="ok",
             app_name=c.settings.app_name,
@@ -163,6 +178,8 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
         auto_index: bool = Query(default=True),
     ) -> BatchUploadResponse:
         c: AppContainer = app.state.container
+        if len(files) > MAX_FILES_PER_UPLOAD:
+            raise HTTPException(status_code=400, detail=f"Upload at most {MAX_FILES_PER_UPLOAD} files at a time.")
         payload: list[tuple[str, bytes]] = []
         for upload in files:
             # D12-09: one byte over the limit is enough for validation to reject the file.
