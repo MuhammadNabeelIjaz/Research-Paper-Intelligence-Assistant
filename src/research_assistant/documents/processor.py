@@ -184,6 +184,29 @@ def _cluster_columns_by_xgap(blocks: list, page_width: float) -> tuple[list[list
     return columns, spanning
 
 
+_RTL_BIDI_CLASSES = frozenset({"AL", "R"})  # Arabic Letter, Right-to-Left (covers Urdu/Arabic/Hebrew)
+
+
+_BARE_PAGE_NUMBER_RE = re.compile(r"(?i)(?:page\s+)?\d{1,4}(?:\s*(?:of|/)\s*\d{1,4})?")
+
+
+def _is_predominantly_rtl(sample_text: str) -> bool:
+    """True if the strong-direction characters in sample_text are mostly right-to-left.
+
+    Used for D13-03: PyMuPDF's sort=True orders spans by ascending x-coordinate, which
+    is the correct reading order for left-to-right scripts but exactly reverses the
+    logical reading order for right-to-left scripts such as Urdu and Arabic.
+    """
+    rtl = ltr = 0
+    for ch in sample_text:
+        bidi = unicodedata.bidirectional(ch)
+        if bidi in _RTL_BIDI_CLASSES:
+            rtl += 1
+        elif bidi == "L":
+            ltr += 1
+    return rtl > 0 and rtl >= ltr
+
+
 def _extract_page_text_in_reading_order(page: pymupdf.Page) -> str:
     """Extract page text in reading order for 2+ column layouts, falling back to sort=True.
 
@@ -192,8 +215,17 @@ def _extract_page_text_in_reading_order(page: pymupdf.Page) -> str:
     more than one band (e.g. a title or footnote) is treated as spanning text and
     placed above or below the columns it is adjacent to, when that placement is
     unambiguous; otherwise the whole page falls back to the simple sorted order.
+
+    D13-03: sort=True assumes left-to-right, top-left-origin geometry. That assumption
+    breaks for predominantly right-to-left text (Urdu/Arabic), where it reverses each
+    line's logical order, and for pages rotated 180 degrees, where it both reverses
+    line order and runs words together. PyMuPDF's own unsorted block/line extraction
+    already accounts for the page's rotation matrix and preserves a script's natural
+    glyph order, so both cases use the plain (unsorted) extraction instead.
     """
     plain_text = page.get_text() or ""
+    if page.rotation == 180 or _is_predominantly_rtl(plain_text):
+        return plain_text
 
     page_width = float(page.rect.width or 0.0)
     if page_width > 0:
@@ -201,6 +233,14 @@ def _extract_page_text_in_reading_order(page: pymupdf.Page) -> str:
             b for b in page.get_text("blocks")
             if len(b) >= 7 and b[6] == 0 and str(b[4]).strip()
         ]
+        # D9-02/D8-05: a page number in the margin is not part of the column above or below it.
+        height = float(page.rect.height)
+        numbers = [
+            b for b in blocks
+            if _BARE_PAGE_NUMBER_RE.fullmatch(str(b[4]).strip())
+            and (float(b[3]) <= height * _MARGIN_BAND or float(b[1]) >= height * (1 - _MARGIN_BAND))
+        ]
+        blocks = [b for b in blocks if b not in numbers]
         if len(blocks) >= 4:
             clustered = _cluster_columns_by_xgap(blocks, page_width)
             if clustered is not None:
@@ -218,6 +258,10 @@ def _extract_page_text_in_reading_order(page: pymupdf.Page) -> str:
                         [b for b in spanning_blocks if float(b[1]) >= col_bottom - 4],
                         key=lambda b: (float(b[1]), float(b[0])),
                     )
+                    for b in numbers:
+                        (top_span if float(b[3]) <= height * _MARGIN_BAND else bottom_span).append(b)
+                    top_span.sort(key=lambda b: (float(b[1]), float(b[0])))
+                    bottom_span.sort(key=lambda b: (float(b[1]), float(b[0])))
                     # Columns are read left to right, each top to bottom.
                     columns_sorted = sorted(columns, key=lambda c: min(float(b[0]) for b in c))
                     ordered = list(top_span)
@@ -528,12 +572,32 @@ def _page_ranges(numbers: list[int]) -> str:
 
 # D13-02: a font without a usable character map extracts as control, private-use or U+FFFD
 # characters. Stray ones occur in good papers (0.05% measured), so require both limits.
+_UNREADABLE_MIN_COUNT = 4
+_UNREADABLE_MIN_RATIO = 0.02
+
+
+def _looks_unreadable(text: str) -> bool:
+    bad = sum(
+        1 for ch in text
+        if ch == "\ufffd" or (ch not in "\t\n\r" and unicodedata.category(ch) in ("Cc", "Co"))
+    )
+    return bad >= _UNREADABLE_MIN_COUNT and bad >= len(text) * _UNREADABLE_MIN_RATIO
+
+
 def _quality_warnings(page_texts: list[str], is_repaired: bool) -> list[str]:
     """Ingestion-quality warnings (F1). A repair flag alone is not a warning if every page has text."""
     empty = [i + 1 for i, t in enumerate(page_texts) if not t.strip()]
     total = len(page_texts)
+    garbled = [i + 1 for i, t in enumerate(page_texts) if _looks_unreadable(t)]
+    garbled_warnings = []
+    if garbled:
+        garbled_warnings.append(
+            f"{len(garbled)} of {total} pages appear to contain unreadable text (pages "
+            f"{_page_ranges(garbled)}), probably from a font without a usable character map; "
+            "search, answers and summaries may be wrong for them."
+        )
     if not empty:
-        return []
+        return garbled_warnings
     msg = (
         f"{len(empty)} of {total} pages have no extractable text (pages {_page_ranges(empty)}); "
         "their content is missing from search, answers and summaries."
@@ -545,7 +609,7 @@ def _quality_warnings(page_texts: list[str], is_repaired: bool) -> list[str]:
             "The PDF structure was damaged and automatically repaired"
             + ("; the file is probably truncated." if trailing else "; some content may be missing.")
         )
-    return warnings
+    return warnings + garbled_warnings
 
 
 def extract_pdf_content(file_path: Path) -> ExtractionResult:

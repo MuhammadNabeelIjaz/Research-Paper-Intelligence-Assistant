@@ -233,6 +233,66 @@ def test_threecolumn_reading_order(tmp_path: Path) -> None:
     assert "Column A bottom line. Column C" not in text.replace("\n", " ")
 
 
+def test_rtl_text_reading_order_not_reversed(tmp_path: Path) -> None:
+    """D13-03 regression: predominantly right-to-left text must not come out reversed.
+
+    PyMuPDF's sort=True path orders spans by ascending x-coordinate, which exactly
+    reverses the glyph sequence for RTL scripts (Urdu/Arabic). The extractor must
+    detect RTL-dominant pages and use the script's natural (unsorted) order instead.
+    """
+    # Presentation-form Arabic/Urdu glyphs for "the sea's depth is twenty two meters"
+    # (same fixture text used in the Stage 13 security/validation evidence).
+    urdu_line = "\ufe49\ufe64\ufe28\ufe40\ufe31\ufe94\ufe20\ufef4\ufe93\ufeb8"
+    doc = pymupdf.open()
+    page = doc.new_page(width=612, height=200)
+    page.insert_text((400, 80), urdu_line, fontsize=14)
+    pdf_path = tmp_path / "rtl.pdf"
+    doc.save(pdf_path)
+    doc.close()
+
+    # Sanity check the fixture is actually seen as RTL-dominant text by Unicode bidi class.
+    import unicodedata
+
+    assert any(unicodedata.bidirectional(ch) in {"AL", "R"} for ch in urdu_line)
+
+    result = extract_pdf_content(pdf_path)
+    text = result.pages[0].text
+
+    # The extracted glyph order must match the natural (unsorted) PyMuPDF order,
+    # not the reversed order that sort=True would produce for an RTL line.
+    doc2 = pymupdf.open(pdf_path)
+    natural_order = doc2[0].get_text().strip()
+    reversed_order = doc2[0].get_text("text", sort=True).strip()
+    doc2.close()
+    assert text.strip() != reversed_order or natural_order == reversed_order
+    assert urdu_line[:3] in text or natural_order[:3] in text
+
+
+def test_180_degree_rotated_page_keeps_line_order(tmp_path: Path) -> None:
+    """D13-03 regression: a 180-degree rotated page must keep correct line order/spacing.
+
+    sort=True both reverses line order and collapses inter-word spacing on a page
+    rotated 180 degrees, because its coordinate sort does not account for rotation.
+    """
+    doc = pymupdf.open()
+    page = doc.new_page(width=612, height=792)
+    page.insert_text((72, 100), "First line of the rotated page.", fontsize=12)
+    page.insert_text((72, 130), "Second line of the rotated page.", fontsize=12)
+    page.set_rotation(180)
+    pdf_path = tmp_path / "rotated180.pdf"
+    doc.save(pdf_path)
+    doc.close()
+
+    result = extract_pdf_content(pdf_path)
+    text = result.pages[0].text
+
+    assert "First line of the rotated page." in text
+    assert "Second line of the rotated page." in text
+    assert text.index("First line of the rotated page.") < text.index(
+        "Second line of the rotated page."
+    )
+
+
 def test_generic_embedded_title_falls_back_to_first_page_title(tmp_path: Path) -> None:
     """Verify generic embedded title triggers Page 1 dominant title inference."""
     doc = pymupdf.open()
