@@ -57,8 +57,6 @@ def tokens(text: str) -> list[str]:
 
 
 _DOC_CODE_RE = re.compile(r"^[a-z]\d{1,3}$|^\d+$")
-
-
 _BIBLIO_RE = re.compile(r"(?i)\breferences?\b|\bcit(?:e|es|ed|ation|ations)\b|\[\d+\]|\bbibliograph|\bcited (?:by|in)\b")
 
 
@@ -146,11 +144,26 @@ _REFUSAL_RE = re.compile(
 )
 
 
+# D9-10: reworded refusals. The subject must be the passages or the model itself, so that a finding
+# such as "the paper does not report latency" stays an answer.
+_SRC = r"(?:(?:provided|retrieved|uploaded|given|supplied) (?:text|papers?|documents?|information)|passages?|excerpts?|sources|context)"
+_REWORDED_REFUSAL_RE = re.compile(
+    rf"(?i)^\W*(?:(?:the |these )?(?:(?:provided|retrieved|uploaded|given|supplied) )?{_SRC}\s+(?:do(?:es)? not|don't|doesn't)\s+"
+    r"(?:say|specify|address|discuss|cover|indicate|give|report|mention|state|contain|provide|include|describe)\b"
+    r"|I (?:cannot|can't|could not|couldn't|am unable to|was unable to) (?:answer|determine|find|tell|confirm|identify)\b"
+    rf"|there is no (?:information|mention|evidence|details?)\b[^.]{{0,80}}\b(?:in|within) (?:the|these) {_SRC}"
+    rf"|[^.]{{0,100}}\b(?:is|are) not (?:mentioned|specified|stated|reported|discussed|addressed|given|provided) "
+    rf"(?:in|by) (?:the|these|any of the) {_SRC})"
+)
+
+
 def looks_like_refusal(answer: str) -> bool:
     """True when a model answer is itself a statement of insufficient evidence (LLM mode, Q2)."""
     head = answer.strip()[:240]
+    short = len(answer.strip()) <= 300 and not re.search(r"(?i)\b(but|however|although|though)\b", answer)
     return bool(
-        _REFUSAL_RE.search(head)
+        (short and _REWORDED_REFUSAL_RE.search(head))
+        or _REFUSAL_RE.search(head)
         or re.search(r"(?i)\b(insufficient evidence|not enough evidence|cannot be answered from)\b", head)
     )
 
@@ -167,6 +180,27 @@ def best_sentences(text: str, terms: Sequence[str], *, max_sentences: int = 3, m
     ordered = [s for _, _, s in sorted(top, key=lambda x: -x[1])]
     out = " ".join(" ".join(s.split()) for s in ordered)
     return out if len(out) <= max_chars else out[: max_chars - 3].rstrip() + "..."
+
+
+# D9-05: "reference [4]" is looked up by number; digits are never search terms.
+_REFERENCE_ASK_RE = re.compile(r"(?i)\b(?:reference|ref\.|citation)\s*(?:number\s+|no\.\s*)?\[?(\d{1,3})\b\]?")
+
+
+def asked_reference(question: str) -> int | None:
+    match = _REFERENCE_ASK_RE.search(question)
+    return int(match.group(1)) if match else None
+
+
+def find_reference_entry(chunks: Sequence[DocumentChunk], number: int) -> tuple[str, DocumentChunk] | None:
+    """The reference-list entry starting "[n]", from the references section only."""
+    entry = re.compile(rf"(?ms)^[ \t]*\[{number}\][ \t]*(.+?)(?=^[ \t]*\[\d{{1,3}}\]|\n[ \t]*\n|\Z)")
+    found = [
+        (" ".join(m.group(1).split()), chunk)
+        for chunk in chunks
+        if chunk.kind == "references"
+        for m in entry.finditer(chunk.text)
+    ]
+    return max(found, key=lambda x: len(x[0])) if found else None
 
 
 # --------------------------------------------------------------------------------------------
@@ -382,6 +416,78 @@ def select_field_evidence(
     score, chunk, top = best
     ordered = [s for _, _, s in sorted(top, key=lambda x: x[1])]
     return FieldEvidence(_clip(" ".join(" ".join(s.split()) for s in ordered), best_chars), chunk, score)
+
+
+def top_field_chunks(
+    chunks: Sequence[DocumentChunk], field_key: str, *, focus_tokens: Iterable[str] = (), limit: int = 3
+) -> list[DocumentChunk]:
+    """The best ``limit`` chunks for a field, best first (D11-02: context for a language model)."""
+    rest, found, focus = list(chunks), [], list(focus_tokens)
+    while len(found) < limit and (fe := select_field_evidence(rest, field_key, focus_tokens=focus)) is not None:
+        found.append(fe.chunk)
+        rest = [c for c in rest if c.chunk_index != fe.chunk.chunk_index]
+    return found
+
+
+_METRIC_NAMES = {
+    "RMSE": r"\brmse\b", "MAE": r"\bmae\b", "MSE": r"\bmse\b", "BLEU": r"\bbleu\b", "ROUGE": r"\brouge\b",
+    "F1": r"\bf1\b", "accuracy": r"\baccuracy\b", "precision": r"\bprecision\b", "recall": r"\brecall\b",
+    "perplexity": r"\bperplexity\b", "latency": r"\blatency\b", "exact match": r"\bexact match\b",
+}
+# A name with at least two capitals, e.g. "SYN-Tide-12" or "SQuAD".
+_DATA_NAME_RE = re.compile(r"\b(?=[A-Za-z0-9-]*[A-Z][A-Za-z0-9-]*[A-Z])[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*\b")
+_NOT_DATA_NAMES = frozenset({"GPU", "GPUs", "CPU", "CPUs", "API"}) | frozenset(n.upper() for n in _METRIC_NAMES)
+
+
+def describe_overlap(passages: dict[str, dict[str, str]]) -> str:
+    """D11-03: which dataset and metric names the papers' extracted passages share or do not share.
+
+    ``passages`` maps a paper label to {dimension: extracted text, or "" when nothing was found}.
+    Word matching only: it says nothing about whether the results agree."""
+
+    def names(cells: dict[str, str], kind: str) -> set[str]:
+        if kind == "Dataset":
+            return set(_DATA_NAME_RE.findall(cells.get("Datasets", ""))) - _NOT_DATA_NAMES
+        text = f"{cells.get('Evaluation Metrics', '')} {cells.get('Key Findings', '')}".lower()
+        return {name for name, rx in _METRIC_NAMES.items() if re.search(rx, text)}
+
+    lines: list[str] = []
+    for kind in ("Dataset", "Metric"):
+        found = {label: names(cells, kind) for label, cells in passages.items()}
+        shared = set.intersection(*found.values()) if found else set()
+        if shared:
+            lines.append(f"{kind} names in every paper's passages: {', '.join(sorted(shared))}.")
+        else:
+            lines.append(f"No {kind.lower()} name was found in every paper's passages.")
+        others = [f"{label}: {', '.join(sorted(v - shared))}" for label, v in found.items() if v - shared]
+        if others:
+            lines.append(f"{kind} names not shared by all ({'; '.join(others)}).")
+    missing = [
+        f"{label}: {', '.join(d for d, text in cells.items() if not text)}"
+        for label, cells in passages.items() if not all(cells.values())
+    ]
+    if missing:
+        lines.append(f"No passage found for ({'; '.join(missing)}).")
+    lines.append("These are word matches in the extracted passages, not a judgment about the results.")
+    return "\n".join(lines)
+
+
+_QUESTION_NUMBER_RE = re.compile(r"(?<![\w.-])(\d+(?:\.\d+)?)(?:\s*(million|billion|thousand)\b)?(?![\w-]|\.\d)", re.I)
+_SCALE_FORMS = {"million": r"(?:million|m\b)", "billion": r"(?:billion|bn\b|b\b)", "thousand": r"(?:thousand|k\b)"}
+
+
+def unseen_quantities(question: str, texts: Iterable[str]) -> list[str]:
+    """D10-08: numbers stated in the question that appear nowhere in the searched papers."""
+    body = re.sub(r"(?<=\d),(?=\d{3})", "", " ".join(texts).lower())
+    question = re.sub(r"(?<=\d),(?=\d{3})", "", question)
+    missing = []
+    for number, scale in _QUESTION_NUMBER_RE.findall(question):
+        pattern = rf"(?<![\d.]){re.escape(number)}(?!\d|\.\d)"
+        if scale:
+            pattern += rf"[\s-]*{_SCALE_FORMS[scale.lower()]}"
+        if not re.search(pattern, body):
+            missing.append(f"{number} {scale}".strip())
+    return missing
 
 
 def _clip(text: str, max_chars: int) -> str:
