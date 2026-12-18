@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import os
+
 from dataclasses import dataclass
 
+from research_assistant.documents.quarantine import Quarantine
 from research_assistant.rag.llm import GroundedExtractiveFallbackProvider
 from research_assistant.rag.verifier import LLMClaimVerifier
 from research_assistant.chunking import ChunkRepository, ChunkingService
@@ -37,6 +40,13 @@ class AppContainer:
     rag_service: RAGService
 
 
+def _positive_env(name: str, default: int) -> int:
+    value = int(os.getenv(name, str(default)))
+    if value <= 0:
+        raise ValueError(f"{name} must be greater than 0.")
+    return value
+
+
 def build_container(
     settings: Settings | None = None,
     *,
@@ -55,6 +65,11 @@ def build_container(
         repository=doc_repo,
         storage_dir=cfg.pdf_storage_dir,
         max_pdf_size_bytes=cfg.max_pdf_size_bytes,
+        quarantine=Quarantine(
+            cfg.data_dir / "quarantine",
+            max_bytes=_positive_env("QUARANTINE_MAX_MB", 200) * 1024 * 1024,
+            max_files=_positive_env("QUARANTINE_MAX_FILES", 100),
+        ),
     )
     chunk_repo = ChunkRepository(db)
     chunk_service = ChunkingService(

@@ -226,6 +226,51 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
             results=items,
         )
 
+    @app.get("/quarantine")
+    def list_quarantine() -> dict:
+        q = app.state.container.doc_service.quarantine
+        entries = q.list() if q else []
+        return {
+            "entries": [{k: v for k, v in asdict(e).items() if k != "sha256"} for e in entries],
+            "used_bytes": sum(e.size_bytes for e in entries),
+            "max_bytes": q.max_bytes if q else 0,
+            "max_files": q.max_files if q else 0,
+        }
+
+    @app.post("/quarantine/{entry_id}/retry")
+    def retry_quarantined(entry_id: str) -> dict:
+        c: AppContainer = app.state.container
+        with upload_lock:
+            try:
+                result = c.doc_service.retry_quarantined(entry_id)
+            except DocumentNotFoundError:
+                raise
+            except DocumentError as exc:
+                return {"status": "rejected", "message": str(exc)}
+            if result.duplicate_kind == "content":
+                return {
+                    "status": "duplicate",
+                    "message": "Same text as an existing paper; not added. The file stays in quarantine.",
+                }
+            doc = result.document
+            message = "Added to the library."
+            if not result.is_duplicate:
+                try:
+                    c.search_service.index_document(doc.id)
+                except Exception as exc:
+                    logger.warning("Indexing after quarantine retry failed for '%s': %s", doc.id, exc)
+                    message = "Added to the library, but indexing failed."
+            return {"status": "restored", "message": message, "document_id": doc.id}
+
+    @app.delete("/quarantine/{entry_id}")
+    def delete_quarantined(entry_id: str) -> dict[str, str]:
+        q = app.state.container.doc_service.quarantine
+        with upload_lock:
+            if q is None:
+                raise DocumentNotFoundError("Quarantined file was not found.")
+            q.delete(entry_id)
+        return {"status": "deleted", "id": entry_id}
+
     @app.get("/documents", response_model=list[DocumentResponse])
     def list_documents() -> list[DocumentResponse]:
         c: AppContainer = app.state.container

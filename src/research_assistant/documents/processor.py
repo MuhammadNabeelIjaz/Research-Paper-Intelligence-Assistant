@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import math
+import logging
 import os
 import re
 import unicodedata
@@ -24,6 +25,8 @@ from research_assistant.documents import metadata as page_metadata
 from research_assistant.documents.models import ExtractedPage, ExtractionResult
 
 PDF_MAGIC_PREFIX = b"%PDF-"
+# D13-13: files that open with another format's signature are not accepted, even with %PDF- further in.
+_FOREIGN_PREFIXES = (b"PK\x03\x04", b"MZ", b"\x7fELF", b"\x89PNG", b"GIF8", b"\xff\xd8\xff")
 _EXPLICIT_YEAR_RE = re.compile(r"^\d{4}$")
 _NUMBERED_HEADING_RE = re.compile(r"^(?:\d+(?:\.\d+)*|[IVX]+)\.\s+\S+")
 _DEHYPHENATE_RE = re.compile(r"(?<!-)\b([A-Za-z]{2,})-\n[ \t]*([a-z]{2,})")
@@ -102,13 +105,93 @@ def validate_pdf_bytes(content: bytes, filename: str, max_size_bytes: int) -> st
         max_mb = max_size_bytes / (1024 * 1024)
         raise InvalidPDFError(f"PDF exceeds maximum allowed size of {max_mb:.1f} MB.")
 
-    if PDF_MAGIC_PREFIX not in content[:1024]:
+    if PDF_MAGIC_PREFIX not in content[:1024] or content.startswith(_FOREIGN_PREFIXES):
         raise InvalidPDFError("File does not have a valid PDF signature.")
 
     return safe_name
 
 
-def clean_extracted_text(text: str) -> str:
+logger = logging.getLogger(__name__)
+
+# D13-08: compounds with these first words keep their hyphen, unless the second part forms one word.
+_HYPHEN_PREFIXES: dict[str, frozenset[str]] = {
+    "self": frozenset({"hood", "ish", "ishly", "ishness", "less", "lessly", "lessness", "same"}),
+    "well": frozenset({"ness"}),
+}
+_WORD_RE = re.compile(r"[A-Za-z]+(?:-[A-Za-z]+)*")
+_MAX_TABLE_DRAWINGS = 2000
+
+
+def _document_words(page_texts: list[str]) -> frozenset[str]:
+    """Words the document writes within a line, used to decide whether a line-end hyphen is real."""
+    return frozenset(
+        word.lower() for text in page_texts for word in _WORD_RE.findall(unicodedata.normalize("NFKC", text))
+    )
+
+
+def _join_line_break(match: re.Match[str], words: frozenset[str]) -> str:
+    first, second = match.group(1), match.group(2)
+    joined, hyphenated = first + second, f"{first}-{second}"
+    if joined.lower() in words:
+        return joined
+    exceptions = _HYPHEN_PREFIXES.get(first.lower())
+    if hyphenated.lower() in words or (exceptions is not None and second.lower() not in exceptions):
+        return hyphenated
+    return joined
+
+
+def _has_ruled_grid(drawings: list) -> bool:
+    """Cheap test for at least three vertical and three horizontal rules, the least a 2x2 grid needs.
+
+    Table detection takes a few tenths of a second per page, so figure and underline pages are skipped.
+    """
+    xs: set[int] = set()
+    ys: set[int] = set()
+    for drawing in drawings:
+        for item in drawing.get("items", []):
+            if item[0] == "l":
+                (x0, y0), (x1, y1) = item[1], item[2]
+                if abs(x0 - x1) < 1:
+                    xs.add(round(x0))
+                if abs(y0 - y1) < 1:
+                    ys.add(round(y0))
+            elif item[0] == "re":
+                x0, y0, x1, y1 = item[1]
+                xs.update((round(x0), round(x1)))
+                ys.update((round(y0), round(y1)))
+    return len(xs) >= 3 and len(ys) >= 3
+
+
+def _mark_empty_cells(page: pymupdf.Page, text: str) -> str:
+    """D13-10: write "-" for an empty cell so later values do not appear to move one column left.
+
+    Only ruled tables are examined, and only a line that is exactly the row's filled cells is changed.
+    """
+    drawings = page.get_cdrawings()
+    if len(drawings) > _MAX_TABLE_DRAWINGS or not _has_ruled_grid(drawings):
+        return text
+    try:
+        rows = [row for table in page.find_tables().tables for row in table.extract()]
+    except Exception:  # table detection is optional; the plain text is still usable
+        logger.warning("Table detection failed on page %d", page.number + 1, exc_info=True)
+        return text
+
+    lines = text.split("\n")
+    for row in rows:
+        if any(cell is None for cell in row):  # merged cells
+            continue
+        cells = [" ".join(clean_extracted_text(cell).split()) for cell in row]
+        filled = [cell for cell in cells if cell]
+        # Trailing blanks move nothing, so only a blank with a value after it is marked.
+        if len(filled) < 2 or "" not in cells or not any(cells[cells.index("") + 1 :]):
+            continue
+        plain = " ".join(filled)
+        if lines.count(plain) == 1:
+            lines[lines.index(plain)] = " ".join(cell or "-" for cell in cells)
+    return "\n".join(lines)
+
+
+def clean_extracted_text(text: str, words: frozenset[str] = frozenset()) -> str:
     """Normalize Unicode/ligatures, de-hyphenate line breaks, and clean whitespace."""
     if not text:
         return ""
@@ -120,7 +203,7 @@ def clean_extracted_text(text: str) -> str:
     # Preserve hyphens in multi-hyphen compounds broken across lines (e.g., state-of-the-\nart).
     normalized = _COMPOUND_LINEBREAK_RE.sub(r"\1-\2", normalized)
     # Join ordinary words hyphenated across a single line break.
-    normalized = _DEHYPHENATE_RE.sub(r"\1\2", normalized)
+    normalized = _DEHYPHENATE_RE.sub(lambda m: _join_line_break(m, words), normalized)
 
     cleaned_lines: list[str] = []
     for line in normalized.split("\n"):
@@ -378,6 +461,24 @@ def _strip_repeated_headers_footers(
     return cleaned_pages, sorted(headers | footers)
 
 
+_PAGE_FOOTER_RE = re.compile(r"(?i)page\s+\d+(?:\s*(?:of|/)\s*\d+)?")
+
+
+def _strip_page_number_lines(text: str, margins: tuple[set[str], set[str]]) -> str:
+    """Drop a "Page N" line set apart in a margin. The number changes per page, so it never repeats (D9-12)."""
+    lines = text.strip().split("\n")
+    for index, keys in ((0, margins[0]), (-1, margins[1])):
+        if len(lines) > 1 and _PAGE_FOOTER_RE.fullmatch(lines[index].strip()) and _squash(lines[index].strip()) in keys:
+            lines.pop(index)
+    return "\n".join(lines).strip()
+
+
+def _has_large_image(page: pymupdf.Page) -> bool:
+    """An image over a fifth of the page; any text inside it is not read (D13-11)."""
+    area = abs(page.rect.width * page.rect.height)
+    return any(abs((pymupdf.Rect(i["bbox"]) & page.rect).get_area()) > area * 0.2 for i in page.get_image_info())
+
+
 def _clean_metadata_value(value: str | None) -> str | None:
     if not value:
         return None
@@ -594,6 +695,73 @@ def _has_hidden_text(page: pymupdf.Page) -> bool:
     )
 
 
+_SUPERSCRIPT_RE = re.compile(r"[-\u2212+]?\d{1,3}|[dikntxNT]")  # also common letter exponents
+
+
+def _mark_superscripts(page: pymupdf.Page, text: str) -> str:
+    """Write a raised exponent as base^exp, so 10^-4 is not read as "10-4" (D13-06).
+
+    Only numbers and one- or two-letter symbols are treated as a base. A flat token is rewritten
+    only when every occurrence of it on the page is raised.
+    """
+    raised: Counter[tuple[str, str]] = Counter()
+    for block in page.get_text("dict").get("blocks", []):
+        for line in block.get("lines", []):
+            spans = line.get("spans", [])
+            for prev, span in zip(spans, spans[1:]):
+                exp = span["text"].strip()
+                if not span["flags"] & 1 or not _SUPERSCRIPT_RE.fullmatch(exp):
+                    continue
+                if base := re.search(r"(?<![^\W_])(\d+|[^\W\d_]{1,2})$", prev["text"]):
+                    raised[base.group(1), exp] += 1
+    for (base, exp), count in raised.items():
+        flat = re.compile(rf"(?<![A-Za-z0-9.]){re.escape(base + exp)}(?![A-Za-z0-9])")
+        if len(flat.findall(text)) == count:
+            text = flat.sub(lambda _: f"{base}^{exp}", text)
+    return text
+
+
+def _check_form_expansion(doc: pymupdf.Document) -> None:
+    """Refuse pages whose nested forms draw text an extreme number of times (D13-04).
+
+    Runs before any text extraction. Forms without text (chart markers) are not counted.
+    """
+    limit = int(os.getenv("MAX_FORM_TEXT_DRAWS", "20000"))
+    own_text: dict[int, bool] = {}
+    total = 0
+    for page in doc:
+        children: dict[int, dict[str, int]] = {}
+        for xref, name, invoker, _ in page.get_xobjects():
+            children.setdefault(invoker, {})[name] = xref
+        if not children:
+            continue
+        memo: dict[int, int] = {}
+
+        def draws(xref: int) -> int:
+            if xref in memo:
+                return memo[xref]
+            memo[xref] = 0  # breaks cycles
+            stream = (doc.xref_stream(xref) if xref else page.read_contents()) or b""
+            if xref and xref not in own_text:
+                own_text[xref] = re.search(rb"\bBT\b", stream) is not None
+            names = children.get(xref, {})
+            count = int(xref != 0 and own_text[xref])
+            if names:
+                for used in re.findall(rb"/([^\s/<>\[\]()]+)\s+Do\b", stream):
+                    plain = re.sub(rb"#([0-9A-Fa-f]{2})", lambda m: bytes([int(m[1], 16)]), used)  # PDF name escapes
+                    child = names.get(plain.decode("latin-1"))
+                    if child:
+                        count = min(count + draws(child), limit + 1)
+            memo[xref] = count
+            return count
+
+        total += draws(0)
+        if total > limit * 10 or draws(0) > limit:
+            raise InvalidPDFError(
+                f"PDF page {page.number + 1} repeats nested content too many times to be read safely."
+            )
+
+
 def _quality_warnings(page_texts: list[str], is_repaired: bool) -> list[str]:
     """Ingestion-quality warnings (F1). A repair flag alone is not a warning if every page has text."""
     empty = [i + 1 for i, t in enumerate(page_texts) if not t.strip()]
@@ -649,6 +817,7 @@ def extract_pdf_content(file_path: Path) -> ExtractionResult:
         if doc.page_count > max_pages:
             raise InvalidPDFError(f"PDF has {doc.page_count} pages; the limit is {max_pages}.")
 
+        _check_form_expansion(doc)
 
         metadata = doc.metadata or {}
         embedded_title = _clean_metadata_value(metadata.get("title"))
@@ -678,20 +847,27 @@ def extract_pdf_content(file_path: Path) -> ExtractionResult:
         year_source: str | None = "pdf_metadata" if year is not None else None
         if year is None:
             year, year_source = page_metadata.extract_year(raw_first, raw_second)
+
         raw_cleaned_texts: list[str] = []
         page_headings: list[list[str]] = []
         margins: list[tuple[set[str], set[str]]] = []
         hidden_pages: list[int] = []
+        image_pages: list[int] = []
+        words = _document_words([page.get_text() for page in doc])
         for idx in range(doc.page_count):
             page = doc.load_page(idx)
             if _has_hidden_text(page):
                 hidden_pages.append(idx + 1)
+            if _has_large_image(page):
+                image_pages.append(idx + 1)
             raw_text = _extract_page_text_in_reading_order(page)
-            raw_cleaned_texts.append(clean_extracted_text(raw_text))
+            cleaned = _mark_superscripts(page, clean_extracted_text(raw_text, words))
+            raw_cleaned_texts.append(_mark_empty_cells(page, cleaned))
             margins.append(_margin_line_keys(page))
             page_headings.append(_detect_section_headings(page, doc_title=title))
 
         final_texts, removed_lines = _strip_repeated_headers_footers(raw_cleaned_texts, margins)
+        final_texts = [_strip_page_number_lines(t, m) for t, m in zip(final_texts, margins)]
 
         if all(not text.strip() for text in final_texts):
             raise EmptyPDFTextError(
@@ -703,6 +879,11 @@ def extract_pdf_content(file_path: Path) -> ExtractionResult:
             warnings.append(
                 f"Pages {_page_ranges(hidden_pages)} contain invisible or white text. It may be hidden from readers "
                 "but is used in search and answers."
+            )
+        # Pages with no text at all are already reported by _quality_warnings.
+        if image_pages := [n for n in image_pages if final_texts[n - 1].strip()]:
+            warnings.append(
+                f"Pages {_page_ranges(image_pages)} contain large images. Any text inside images is not read."
             )
         if removed_lines:
             shown = "; ".join(f"'{line}'" for line in removed_lines)
@@ -725,16 +906,16 @@ def extract_pdf_content(file_path: Path) -> ExtractionResult:
             )
 
         return ExtractionResult(
-            warnings=warnings,
-            pages_with_text=pages_with_text,
-            title_source=title_source,
-            authors_source=authors_source,
-            year_source=year_source,
             page_count=doc.page_count,
             title=title,
             authors=authors,
             year=year,
             pages=pages,
+            warnings=warnings,
+            pages_with_text=pages_with_text,
+            title_source=title_source,
+            authors_source=authors_source,
+            year_source=year_source,
         )
     except (InvalidPDFError, EncryptedPDFError, EmptyPDFTextError):
         raise

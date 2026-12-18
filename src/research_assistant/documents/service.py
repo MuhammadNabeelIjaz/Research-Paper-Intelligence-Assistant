@@ -8,7 +8,7 @@ import uuid
 from collections.abc import Sequence
 from pathlib import Path
 
-from research_assistant.documents import fingerprint as fp
+from research_assistant.documents.quarantine import Quarantine
 from research_assistant.documents.exceptions import (
     DocumentError,
     DocumentNotFoundError,
@@ -22,6 +22,7 @@ from research_assistant.documents.models import (
     DocumentStatus,
     UploadResult,
 )
+from research_assistant.documents import fingerprint as fp
 from research_assistant.documents.processor import (
     compute_sha256,
     extract_pdf_content,
@@ -40,7 +41,9 @@ class DocumentService:
         repository: DocumentRepository,
         storage_dir: Path,
         max_pdf_size_bytes: int,
+        quarantine: Quarantine | None = None,
     ) -> None:
+        self.quarantine = quarantine
         self._repo = repository
         self._storage_dir = storage_dir
         self._max_pdf_size_bytes = max_pdf_size_bytes
@@ -127,7 +130,14 @@ class DocumentService:
 
     def upload_pdf(self, filename: str, content: bytes) -> UploadResult:
         """Validate, deduplicate, store, and extract a single PDF."""
-        safe_name = validate_pdf_bytes(content, filename, self._max_pdf_size_bytes)
+        try:
+            safe_name = validate_pdf_bytes(content, filename, self._max_pdf_size_bytes)
+        except DocumentError as exc:
+            # Empty files have nothing to keep; oversized ones are only partly read (D12-09).
+            if self.quarantine is None or not content or len(content) > self._max_pdf_size_bytes:
+                raise
+            note = self._keep_rejected(filename, content, str(exc), retryable=False)
+            raise type(exc)(f"{exc} {note}") from exc
         sha256 = compute_sha256(content)
 
         existing = self._repo.get_by_sha256(sha256)
@@ -174,8 +184,18 @@ class DocumentService:
             self._remove_file_quietly(target_path)
             raise
 
-        document = self._process_existing_file(doc_id, target_path)
-        logger.info("Processed PDF '%s' (id=%s, pages=%s)", safe_name, doc_id, document.page_count)
+        try:
+            document = self._process_existing_file(doc_id, target_path)
+        except DocumentError as exc:
+            if self.quarantine is None:
+                raise
+            note = self._keep_rejected(filename, content, str(exc), retryable=True)
+            if note.startswith("The file could not be"):
+                raise type(exc)(f"{exc} {note}") from exc  # keep the failed record: it has the only copy
+            # Kept in quarantine, or refused because quarantine is full: either way, not in the library.
+            self._repo.delete_document(doc_id)
+            self._remove_file_quietly(target_path)
+            raise type(exc)(f"{exc} {note}") from exc
         exact_of, near_of, _ = self._fingerprint_document(doc_id)
         if exact_of is not None:
             # Different bytes, identical text: block (keep the original), remove the new record and file.
@@ -186,7 +206,27 @@ class DocumentService:
             assert original is not None
             return UploadResult(document=original, is_duplicate=True, duplicate_kind="content")
         document = self._repo.get_by_id(doc_id) or document
+        logger.info("Processed PDF '%s' (id=%s, pages=%s)", safe_name, doc_id, document.page_count)
         return UploadResult(document=document, is_duplicate=False, possible_duplicate_of=near_of)
+
+    def _keep_rejected(self, filename: str, content: bytes, reason: str, *, retryable: bool) -> str:
+        assert self.quarantine is not None
+        try:
+            return self.quarantine.add(filename, content, compute_sha256(content), reason, retryable)
+        except OSError:
+            logger.exception("Could not write to quarantine")
+            return "The file could not be written to quarantine."
+
+    def retry_quarantined(self, entry_id: str) -> UploadResult:
+        """Run a quarantined file through the normal upload checks again."""
+        if self.quarantine is None:
+            raise DocumentNotFoundError("Quarantined file was not found.")
+        entry = self.quarantine.get(entry_id)
+        result = self.upload_pdf(entry.filename, self.quarantine.read(entry_id))
+        # A text-only duplicate discards these bytes, so the quarantined copy is then the only one.
+        if result.duplicate_kind != "content":
+            self.quarantine.delete(entry_id)
+        return result
 
     def upload_pdfs(self, files: Sequence[tuple[str, bytes]]) -> BatchUploadResult:
         """Upload multiple PDFs; failures on individual files do not stop the batch."""
