@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import re
+from collections import Counter
 from collections.abc import Sequence
 
 from research_assistant.chunking.exceptions import DocumentNotReadyError
@@ -33,7 +35,7 @@ from research_assistant.rag.prompts import (
     SUMMARY_SYSTEM_PROMPT,
 )
 from research_assistant.search.models import SearchResult
-from research_assistant.search.service import SearchService
+from research_assistant.search.service import SearchService, sharing_words
 
 logger = logging.getLogger(__name__)
 
@@ -47,10 +49,26 @@ _SUMMARY_FIELDS: tuple[str, ...] = (
 )
 
 _TOKEN_RE = re.compile(r"[a-z0-9]+")
+_CROSS_PAPER_QUERY_RE = re.compile(r"(?i)\b(?:compare|comparison|difference|differ|versus|vs\.?|both|across|between|which (?:papers|studies|documents)|in the library)\b")
 
 _UNSUPPORTED = "was not supported by the passages it cited, so extracted text is shown instead"
 _UNCONFIRMED = "could not be confirmed by the second-model check, so extracted text is shown instead"
 _MISSING = ("Not found in paper", "Not specified")
+
+
+_MODEL_PASSAGES = 24  # most passages per paper given to a language model
+_RERANK_POOL = 20
+_RERANK_WEIGHT = 0.3
+
+
+def _rerank_by_terms(question: str, results: Sequence[SearchResult]) -> list[SearchResult]:
+    """Order candidates by similarity plus the share of rare question terms they contain (D9-04)."""
+    wanted = set(ev.content_terms(question))
+    pool = [wanted & set(ev.tokens(h.text)) for h in results]
+    idf = {t: math.log((len(pool) + 1) / (sum(t in p for p in pool) + 0.5)) for t in wanted}
+    total = sum(idf.values()) or 1.0
+    order = sorted(range(len(pool)), key=lambda i: -(results[i].score + _RERANK_WEIGHT * sum(idf[t] for t in pool[i]) / total))
+    return [results[i] for i in order]
 
 
 def _passage(doc: Document, chunk: DocumentChunk) -> Passage:
@@ -128,6 +146,15 @@ def _quote_citations(item: dict, docs: Sequence[Document], sources: dict[str, li
     return found
 
 
+def _labels(library: Sequence[Document]) -> dict[str, str]:
+    """A display name per paper; papers sharing a title also get their filename (CI-01)."""
+    base = {d.id: d.title or d.filename for d in library}
+    shared = Counter(v.casefold() for v in base.values())
+    labels = {d.id: base[d.id] if shared[base[d.id].casefold()] < 2 else f"{base[d.id]} ({d.filename})" for d in library}
+    repeated = Counter(labels.values())
+    return {k: v if repeated[v] < 2 else f"{v} #{k[:8]}" for k, v in labels.items()}
+
+
 def _format_page_label(page_start: int, page_end: int) -> str:
     return f"p. {page_start}" if page_start == page_end else f"pp. {page_start}-{page_end}"
 
@@ -148,6 +175,13 @@ def _extract_json_object(raw: str) -> dict | None:
             return parsed if isinstance(parsed, dict) else None
         except json.JSONDecodeError:
             return None
+
+
+def _keyword_score(text: str, query_tokens: set[str]) -> int:
+    if not query_tokens:
+        return 0
+    tokens = set(_TOKEN_RE.findall(text.lower()))
+    return len(tokens & query_tokens)
 
 
 class RAGService:
@@ -197,6 +231,33 @@ class RAGService:
             vocab |= cache[key]
         return frozenset(vocab)
 
+    def _answer_reference(
+        self, question: str, number: int, document_ids: Sequence[str] | None
+    ) -> RAGAnswer | None:
+        """Quote entry [number] of each searched paper's reference list; None when no paper has it (D9-05)."""
+        scope_ids, _, _ = self._search.resolve_scope(document_ids)
+        labels = _labels(self._doc_repo.list_all())
+        lines, citations = ["Reference list entries in the uploaded papers:"], []
+        for doc_id in scope_ids:
+            found = ev.find_reference_entry(self._chunking.get_chunks(doc_id), number)
+            doc = self._doc_repo.get_by_id(doc_id)
+            if found is None or doc is None:
+                continue
+            text, chunk = found
+            pages = _format_page_label(chunk.page_start, chunk.page_end)
+            lines.append(f"- [{number}] {text} [{labels[doc_id]}, {pages}]")
+            citations.append(_citation_from_chunk(doc, chunk, text))
+        if not citations:
+            return None
+        return RAGAnswer(
+            question=question,
+            answer="\n".join(lines),
+            citations=citations,
+            has_sufficient_evidence=True,
+            provider="extractive-fallback",
+            used_fallback_mode=True,
+        )
+
     def answer_question(
         self,
         question: str,
@@ -217,12 +278,19 @@ class RAGService:
             emb_name = getattr(getattr(self._search, "_embeddings", None), "name", "")
             min_score = ev.min_score_for(emb_name)
 
+        if (number := ev.asked_reference(cleaned_q)) is not None:
+            if (listed := self._answer_reference(cleaned_q, number, document_ids)) is not None:
+                return listed
+
+        emb_name = str(getattr(getattr(self._search, "_embeddings", None), "name", ""))
+        rerank = emb_name.startswith("hash-")  # D9-04: measured with hash embeddings only
         outcome = self._search.search_with_diagnostics(
             cleaned_q,
-            top_k=top_k,
+            top_k=max(top_k, _RERANK_POOL) if rerank else top_k,
             document_ids=document_ids,
+            require_shared_word=False,  # filtered below, so the rerank's term weights are unaffected
         )
-        hits = outcome.results
+        hits = sharing_words(cleaned_q, _rerank_by_terms(cleaned_q, outcome.results)[:top_k]) if rerank else outcome.results
         warnings = list(outcome.warnings)
         is_extractive = isinstance(self._llm, GroundedExtractiveFallbackProvider)
         scope_ids, _, _ = self._search.resolve_scope(document_ids)
@@ -238,6 +306,25 @@ class RAGService:
             corpus_vocab=self._scope_vocabulary(scope_ids, include_references=ev.is_bibliographic_query(cleaned_q)) if scope_ids else None,
         )
         relevant = [h for h in hits if h.score >= min_score]
+        # D9-03: at library scope, a single-fact question must not pass solely by combining terms
+        # scattered across unrelated papers (e.g. "kelpwise" in S01 + "gpu" in R01).
+        if assessment.sufficient and relevant and len(scope_ids) > 1 and not _CROSS_PAPER_QUERY_RE.search(cleaned_q):
+            include_refs = ev.is_bibliographic_query(cleaned_q)
+            per_paper_ok = any(
+                ev.assess_question_evidence(
+                    cleaned_q,
+                    [h.text for h in relevant if h.document_id == doc_id],
+                    [h.score for h in relevant if h.document_id == doc_id],
+                    min_score=min_score,
+                    corpus_vocab=self._scope_vocabulary([doc_id], include_references=include_refs),
+                ).sufficient
+                for doc_id in {h.document_id for h in relevant}
+            )
+            if not per_paper_ok:
+                assessment = ev.EvidenceAssessment(
+                    False,
+                    "no single paper in the retrieved results covers all key terms of the question",
+                )
         if not relevant or not assessment.sufficient:
             msg = "Insufficient evidence in the uploaded papers to answer this question. "
             msg += (
@@ -258,15 +345,21 @@ class RAGService:
                 unindexed_document_ids=outcome.unindexed_document_ids,
             )
 
+        if unseen := ev.unseen_quantities(cleaned_q, (c.text for d in scope_ids for c in self._chunking.get_chunks(d))):
+            warnings.append(
+                f"The question mentions {', '.join(unseen)}, which does not appear in the searched papers. "
+                "Check the question's premise against the cited passages."
+            )
+        warnings.extend(self._disagreement_warnings(relevant))
+
         terms = ev.content_terms(cleaned_q)
         citations = [_citation_from_search(h, ev.best_sentences(h.text, terms) if terms else "") for h in relevant]
-
         common = {"warnings": warnings, "unindexed_document_ids": outcome.unindexed_document_ids}
 
         if is_extractive:
             return RAGAnswer(
                 question=cleaned_q,
-                answer=self._synthesize_extractive_qa(relevant, cleaned_q),
+                answer=self._synthesize_extractive_qa(relevant, cleaned_q, _labels(self._doc_repo.list_all())),
                 citations=citations,
                 has_sufficient_evidence=True,
                 provider=self._llm.name,
@@ -274,9 +367,10 @@ class RAGService:
                 **common,
             )
 
+        labels = _labels(self._doc_repo.list_all())
         context_blocks = []
         for idx, hit in enumerate(relevant, start=1):
-            label = hit.title or hit.filename
+            label = labels.get(hit.document_id, hit.title or hit.filename)
             pages = _format_page_label(hit.page_start, hit.page_end)
             sec = f" | Section: {hit.section}" if hit.section else ""
             context_blocks.append(f"[{idx}] {label} ({pages}{sec}):\n{delimit(hit.text)}")
@@ -291,7 +385,7 @@ class RAGService:
             logger.warning("LLM provider '%s' failed; falling back to extractive Q&A.", self._llm.name)
             return RAGAnswer(
                 question=cleaned_q,
-                answer=self._synthesize_extractive_qa(relevant, cleaned_q),
+                answer=self._synthesize_extractive_qa(relevant, cleaned_q, _labels(self._doc_repo.list_all())),
                 citations=citations,
                 has_sufficient_evidence=True,
                 provider="extractive-fallback",  # D10-13: the model wrote none of this
@@ -322,7 +416,7 @@ class RAGService:
             logger.warning("Unsupported answer from '%s' replaced by extractive Q&A.", self._llm.name)
             return RAGAnswer(
                 question=cleaned_q,
-                answer=self._synthesize_extractive_qa(relevant, cleaned_q),
+                answer=self._synthesize_extractive_qa(relevant, cleaned_q, _labels(self._doc_repo.list_all())),
                 citations=citations,
                 has_sufficient_evidence=True,
                 provider=self._llm.name,
@@ -342,12 +436,12 @@ class RAGService:
 
     @staticmethod
     def _synthesize_extractive_qa(
-        hits: Sequence[SearchResult], question: str = ""
+        hits: Sequence[SearchResult], question: str = "", labels: dict[str, str] | None = None
     ) -> str:
         terms = ev.content_terms(question)
         lines = ["Based on the retrieved passages from the uploaded papers:"]
         for hit in hits[:3]:
-            label = hit.title or hit.filename
+            label = (labels or {}).get(hit.document_id, hit.title or hit.filename)
             pages = _format_page_label(hit.page_start, hit.page_end)
             snippet = ev.best_sentences(hit.text, terms) if terms else _excerpt(hit.text, max_len=220)
             lines.append(f"- {snippet} [{label}, {pages}]")
@@ -365,10 +459,15 @@ class RAGService:
         warnings: list[str] = []
 
         if not isinstance(self._llm, GroundedExtractiveFallbackProvider) and chunks:
-            # Opening chunks plus the best-evidence chunk per field.
-            chosen: dict[int, DocumentChunk] = {c.chunk_index: c for c in chunks[:3]}
+            # Opening chunks plus the best-evidence chunk per field (never references / author blocks).
+            body_chunks = [c for c in chunks if c.kind != "references"]
+            chosen: dict[int, DocumentChunk] = {c.chunk_index: c for c in body_chunks[:3]}
             for fe in selected.values():
                 chosen[fe.chunk.chunk_index] = fe.chunk
+            for field_key in _SUMMARY_FIELDS:  # D11-02: runner-up passages for each field
+                for c in ev.top_field_chunks(chunks, field_key):
+                    if len(chosen) < _MODEL_PASSAGES:
+                        chosen.setdefault(c.chunk_index, c)
             selected_chunks = [chosen[k] for k in sorted(chosen)]
 
             context = "\n\n".join(
@@ -460,6 +559,22 @@ class RAGService:
                 citations[field_name] = []
         return values, citations, selected
 
+    def _disagreement_warnings(self, hits: Sequence[SearchResult]) -> list[str]:
+        """D9-09: flag when one paper used in the answer disputes another one that is also used."""
+        ids = list(dict.fromkeys(h.document_id for h in hits))
+        if len(ids) < 2:
+            return []
+        docs = [d for d in self._doc_repo.list_all() if d.id in ids]
+        labels = _labels(self._doc_repo.list_all())
+        signals = ev.detect_conflict_signals(
+            [(d.id, d.title, d.authors) for d in docs], {d.id: self._chunking.get_chunks(d.id) for d in docs}
+        )
+        return [
+            f"Possible disagreement (keyword check): '{labels[s.citing_document_id]}' refers to "
+            f"'{labels[s.cited_document_id]}' with a contradiction cue: \"{s.sentence}\""
+            for s in signals
+        ]
+
     def compare_papers(
         self,
         document_ids: Sequence[str],
@@ -472,7 +587,8 @@ class RAGService:
             raise InsufficientPapersError("Select at least two distinct papers for comparison.")
 
         docs = [self._require_ready_doc(doc_id) for doc_id in unique_ids]
-        paper_titles = {doc.id: doc.title or doc.filename for doc in docs}
+        labels = _labels(self._doc_repo.list_all())
+        paper_titles = {doc.id: labels.get(doc.id, doc.title or doc.filename) for doc in docs}
         chunks_by_doc: dict[str, list[DocumentChunk]] = {}
         for doc in docs:
             chunks = self._chunking.get_chunks(doc.id)
@@ -508,7 +624,12 @@ class RAGService:
         synthesis = (
             f"Compared {len(docs)} papers ({', '.join(paper_titles.values())}) across "
             f"{len(rows)} research dimensions.\n"
-        )
+        ) + ev.describe_overlap({
+            paper_titles[d.id]: {
+                r.dimension: "" if r.values_by_paper[d.id] == "Not specified" else r.values_by_paper[d.id] for r in rows
+            }
+            for d in docs
+        })
 
         # --- F5: disagreement analysis. The extractive path never asserts that papers agree. ---
         signals = ev.detect_conflict_signals(
@@ -522,6 +643,12 @@ class RAGService:
                 f"in a passage with a contradiction cue: \"{sig.sentence}\""
             )
             citations = [_citation_from_chunk(by_id[sig.citing_document_id], sig.chunk)]
+            # D9-09: show the other paper's side too.
+            other = ev.select_field_evidence(chunks_by_doc[sig.cited_document_id], "key_findings")
+            if other is not None:
+                pages = _format_page_label(other.chunk.page_start, other.chunk.page_end)
+                description += f" Main finding extracted from the cited paper, for comparison: \"{other.text}\" [{pages}]"
+                citations.append(_citation_from_chunk(by_id[sig.cited_document_id], other.chunk, other.text))
             conflicts.append(ConflictItem(
                 kind="cross_reference_cue",
                 paper_ids=[sig.citing_document_id, sig.cited_document_id],
@@ -543,6 +670,11 @@ class RAGService:
             )
         used_provider = "extractive-fallback"
         warnings: list[str] = []
+        if focus_tokens and isinstance(self._llm, GroundedExtractiveFallbackProvider):
+            warnings.append(
+                "Without a language model the comparison focus only breaks ties between equally suitable passages."
+            )
+
         if not isinstance(self._llm, GroundedExtractiveFallbackProvider):
             prompt_parts = [f"Compare papers: {json.dumps(paper_titles)}"]
             if focus:
@@ -552,9 +684,14 @@ class RAGService:
             for doc in docs:
                 extra = [
                     f"[{_format_page_label(c.page_start, c.page_end)}] {c.text}"
-                    for c in chunks_by_doc[doc.id][:2]
+                    for c in ([c for c in chunks_by_doc[doc.id] if c.kind != "references"][:2])
                 ]
-                texts = list(dict.fromkeys(passages_by_doc[doc.id] + extra))
+                more = [
+                    f"[{_format_page_label(c.page_start, c.page_end)}] {c.text}"
+                    for field_key in ev.DIMENSION_FIELD.values()
+                    for c in ev.top_field_chunks(chunks_by_doc[doc.id], field_key, focus_tokens=focus_tokens)
+                ]
+                texts = list(dict.fromkeys(passages_by_doc[doc.id] + extra + more))[:_MODEL_PASSAGES]
                 llm_passages[doc.id] = "\n".join(texts)
                 sources[doc.id] = [
                     c for c in chunks_by_doc[doc.id]

@@ -219,6 +219,74 @@ class DocumentRepository:
                 (state, indexed_chunk_count, error, indexed_at, doc_id),
             )
 
+    def update_metadata(
+        self,
+        doc_id: str,
+        *,
+        title: str | None,
+        authors: str | None,
+        year: int | None,
+        title_source: str | None,
+        authors_source: str | None,
+        year_source: str | None,
+    ) -> Document | None:
+        """Update bibliographic metadata only (no page/chunk change, so chunk guard is untouched)."""
+        with self._db.transaction() as conn:
+            conn.execute(
+                """
+                UPDATE documents
+                SET title = ?, authors = ?, year = ?,
+                    title_source = ?, authors_source = ?, year_source = ?
+                WHERE id = ?
+                """,
+                (title, authors, year, title_source, authors_source, year_source, doc_id),
+            )
+            row = conn.execute("SELECT * FROM documents WHERE id = ?", (doc_id,)).fetchone()
+        return _row_to_document(row) if row else None
+
+    def add_quality_warning(self, doc_id: str, warning: str) -> None:
+        with self._db.connect() as conn:
+            row = conn.execute("SELECT quality_warnings FROM documents WHERE id = ?", (doc_id,)).fetchone()
+            current = json.loads(row[0]) if row and row[0] else []
+            conn.execute(
+                "UPDATE documents SET quality_warnings = ? WHERE id = ?",
+                (json.dumps(current + [warning]), doc_id),
+            )
+
+    def set_fingerprint(
+        self,
+        doc_id: str,
+        *,
+        content_fingerprint: str | None,
+        shingle_sketch: str | None,
+        possible_duplicate_of: str | None,
+        duplicate_similarity: float | None,
+    ) -> None:
+        """Persist content fingerprint, sketch and near-duplicate flag (no updated_at change)."""
+        with self._db.transaction() as conn:
+            conn.execute(
+                """
+                UPDATE documents
+                SET content_fingerprint = ?, shingle_sketch = ?,
+                    possible_duplicate_of = ?, duplicate_similarity = ?
+                WHERE id = ?
+                """,
+                (content_fingerprint, shingle_sketch, possible_duplicate_of, duplicate_similarity, doc_id),
+            )
+
+    def get_by_fingerprint(self, fingerprint: str, *, exclude_id: str | None = None) -> Document | None:
+        """Return a READY document with the same normalized-content fingerprint, if any."""
+        conn = self._db.connect()
+        try:
+            row = conn.execute(
+                "SELECT * FROM documents WHERE content_fingerprint = ? AND status = 'ready' AND id != ? "
+                "ORDER BY created_at ASC LIMIT 1",
+                (fingerprint, exclude_id or ""),
+            ).fetchone()
+            return _row_to_document(row) if row else None
+        finally:
+            conn.close()
+
     def get_pages(self, doc_id: str) -> list[DocumentPage]:
         """Return all extracted pages for a document ordered by page number."""
         conn = self._db.connect()
@@ -257,62 +325,3 @@ class DocumentRepository:
         with self._db.transaction() as conn:
             cursor = conn.execute("DELETE FROM documents WHERE id = ?", (doc_id,))
             return cursor.rowcount > 0
-
-    def update_metadata(
-        self,
-        doc_id: str,
-        *,
-        title: str | None,
-        authors: str | None,
-        year: int | None,
-        title_source: str | None,
-        authors_source: str | None,
-        year_source: str | None,
-    ) -> Document | None:
-        """Update bibliographic metadata only (no page/chunk change, so chunk guard is untouched)."""
-        with self._db.transaction() as conn:
-            conn.execute(
-                """
-                UPDATE documents
-                SET title = ?, authors = ?, year = ?,
-                    title_source = ?, authors_source = ?, year_source = ?
-                WHERE id = ?
-                """,
-                (title, authors, year, title_source, authors_source, year_source, doc_id),
-            )
-            row = conn.execute("SELECT * FROM documents WHERE id = ?", (doc_id,)).fetchone()
-        return _row_to_document(row) if row else None
-
-    def set_fingerprint(
-        self,
-        doc_id: str,
-        *,
-        content_fingerprint: str | None,
-        shingle_sketch: str | None,
-        possible_duplicate_of: str | None,
-        duplicate_similarity: float | None,
-    ) -> None:
-        """Persist content fingerprint, sketch and near-duplicate flag (no updated_at change)."""
-        with self._db.transaction() as conn:
-            conn.execute(
-                """
-                UPDATE documents
-                SET content_fingerprint = ?, shingle_sketch = ?,
-                    possible_duplicate_of = ?, duplicate_similarity = ?
-                WHERE id = ?
-                """,
-                (content_fingerprint, shingle_sketch, possible_duplicate_of, duplicate_similarity, doc_id),
-            )
-
-    def get_by_fingerprint(self, fingerprint: str, *, exclude_id: str | None = None) -> Document | None:
-        """Return a READY document with the same normalized-content fingerprint, if any."""
-        conn = self._db.connect()
-        try:
-            row = conn.execute(
-                "SELECT * FROM documents WHERE content_fingerprint = ? AND status = 'ready' AND id != ? "
-                "ORDER BY created_at ASC LIMIT 1",
-                (fingerprint, exclude_id or ""),
-            ).fetchone()
-            return _row_to_document(row) if row else None
-        finally:
-            conn.close()

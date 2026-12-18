@@ -38,6 +38,8 @@ def _format_citations(citations: list[dict[str, Any]]) -> None:
         return
     for idx, cit in enumerate(citations, start=1):
         label = cit.get("paper_title") or cit.get("filename")
+        if cit.get("filename") and cit["filename"] != label:  # CI-01: titles can be shared
+            label = f"{label} · {cit['filename']}"
         p_start = cit.get("page_start")
         p_end = cit.get("page_end")
         page_str = f"p. {p_start}" if p_start == p_end else f"pp. {p_start}-{p_end}"

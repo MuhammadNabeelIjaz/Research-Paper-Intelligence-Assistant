@@ -4,6 +4,8 @@ import pytest
 
 from research_assistant.documents.exceptions import InvalidPDFError
 from research_assistant.documents.processor import extract_pdf_content, sanitize_filename, validate_pdf_bytes
+from research_assistant.rag import evidence as ev
+from tests.test_rag_service import _setup
 
 
 def _pdf(title: str, body: str) -> bytes:
@@ -29,8 +31,23 @@ def test_junk_before_header_still_accepted():
     assert validate_pdf_bytes(b"\n\njunk%PDF-1.7\n", "a.pdf", 10**6) == "a.pdf"
 
 
+@pytest.mark.parametrize("answer", [
+    "The provided passages do not say how many GPUs were used.",
+    "I cannot determine the number of GPUs from these excerpts.",
+    "There is no information about GPUs in the passages.",
+    "This is not mentioned in the provided text.",
+])
+def test_reworded_refusal(answer):  # D9-10
+    assert ev.looks_like_refusal(answer)
 
 
+@pytest.mark.parametrize("answer", [
+    "The paper does not report latency [p. 3].",
+    "The model was trained on 8 GPUs [p. 7].",
+    "The passages do not state the cost, but training took 3.5 days [p. 7].",
+])
+def test_findings_are_not_refusals(answer):
+    assert not ev.looks_like_refusal(answer)
 
 
 def test_superscript_exponent_is_marked(tmp_path):  # D13-06
@@ -80,6 +97,18 @@ def test_repeated_chart_markers_are_allowed(tmp_path):
     assert "Ordinary page text." in extract_pdf_content(path).pages[0].text
 
 
+def test_same_title_upload_is_warned_and_labelled(tmp_path):  # CI-01
+    docs, search, rag = _setup(tmp_path)
+    title = "A Study of Tidal Gauge Calibration"
+    real = docs.upload_pdf("real.pdf", _pdf(title, "The calibration array uses six tidal gauges. " * 5)).document
+    assert not any("same title" in w for w in real.quality_warnings)
+    fake = docs.upload_pdf("fake.pdf", _pdf(title, "The calibration array uses two tidal gauges. " * 5)).document
+    assert any("same title" in w and "real.pdf" in w for w in fake.quality_warnings)
+    for d in (real, fake):
+        search.index_document(d.id)
+    answer = rag.answer_question("How many tidal gauges does the calibration array use?").answer
+    assert f"{title} (real.pdf)" in answer and f"{title} (fake.pdf)" in answer
+    assert len(set(rag.compare_papers([real.id, fake.id]).paper_titles.values())) == 2
 
 
 def test_escaped_xobject_name_does_not_evade_the_limit(tmp_path):  # D13-04

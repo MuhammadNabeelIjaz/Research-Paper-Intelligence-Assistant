@@ -111,6 +111,23 @@ class DocumentService:
         )
         return (exact.id if exact else None), near_id, (best if near_id else None)
 
+    def _warn_same_title(self, doc_id: str) -> None:
+        """CI-01: a different file under an existing title is accepted, but never silently."""
+        def key(title: str | None) -> str:
+            return "".join(ch for ch in (title or "").casefold() if ch.isalnum())
+
+        new = self._repo.get_by_id(doc_id)
+        if new is None or new.status != DocumentStatus.READY or not key(new.title):
+            return
+        same = [d for d in self._repo.list_all() if d.id != doc_id and key(d.title) == key(new.title)]
+        if same:
+            names = ", ".join(f"'{d.filename}'" for d in same[:3])
+            self._repo.add_quality_warning(
+                doc_id,
+                f"Another paper in the library has the same title ({names}). This file is different; "
+                "check which one is genuine and tell citations apart by filename.",
+            )
+
     def _backfill_fingerprints(self, *, exclude_id: str) -> None:
         """Fingerprint READY documents ingested before Stage 6 (lazy, one-off per document)."""
         for other in self._repo.list_all():
@@ -205,6 +222,7 @@ class DocumentService:
             logger.info("Exact-content duplicate of %s blocked (new id %s discarded)", exact_of, doc_id)
             assert original is not None
             return UploadResult(document=original, is_duplicate=True, duplicate_kind="content")
+        self._warn_same_title(doc_id)
         document = self._repo.get_by_id(doc_id) or document
         logger.info("Processed PDF '%s' (id=%s, pages=%s)", safe_name, doc_id, document.page_count)
         return UploadResult(document=document, is_duplicate=False, possible_duplicate_of=near_of)

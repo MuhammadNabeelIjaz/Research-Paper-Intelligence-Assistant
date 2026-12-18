@@ -28,8 +28,10 @@ class RAGAnswer:
     has_sufficient_evidence: bool
     provider: str
     used_fallback_mode: bool = False
+    # Stage 6: diagnostics (unindexed papers skipped, why evidence was judged insufficient, ...)
     warnings: list[str] = field(default_factory=list)
     unindexed_document_ids: list[str] = field(default_factory=list)
+
 
 @dataclass(frozen=True)
 class StructuredSummary:
