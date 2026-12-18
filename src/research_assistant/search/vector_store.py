@@ -2,16 +2,26 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
 import chromadb
+import numpy as np
 
 from research_assistant.chunking.models import DocumentChunk
 from research_assistant.documents.models import Document
 from research_assistant.search.exceptions import IndexCompatibilityError, VectorStoreError
 from research_assistant.search.models import SearchResult
+
+logger = logging.getLogger(__name__)
+
+# D8-01: HNSW can miss the best chunk, so candidate sets up to this size are ranked exactly
+# (about 0.4 s at the limit). Larger sets use HNSW with a wide candidate pool: not guaranteed.
+EXACT_SEARCH_LIMIT = 10_000
+_PAGE_SIZE = 5_000  # one huge get() fails in SQLite with "too many SQL variables"
+_MIN_CANDIDATES = 2_000
 
 
 class ChromaVectorStore:
@@ -101,22 +111,6 @@ class ChromaVectorStore:
             raise VectorStoreError("Failed to remove stale vectors from ChromaDB.") from exc
         return len(ids)
 
-    def delete_by_document(self, document_id: str) -> None:
-        """Remove all vector entries belonging to document_id."""
-        collection = self._get_collection()
-        try:
-            collection.delete(where={"document_id": document_id})
-        except Exception as exc:
-            raise VectorStoreError("Failed to delete document vectors from ChromaDB.") from exc
-
-    def count(self) -> int:
-        """Return total number of indexed chunk vectors."""
-        collection = self._get_collection()
-        try:
-            return int(collection.count())
-        except Exception as exc:
-            raise VectorStoreError("Failed to count vectors in ChromaDB.") from exc
-
     def count_by_document(self, document_id: str) -> int:
         """Return how many vectors are stored for one document."""
         collection = self._get_collection()
@@ -161,6 +155,22 @@ class ChromaVectorStore:
         except Exception as exc:
             raise VectorStoreError("Failed to update vector metadata in ChromaDB.") from exc
 
+    def delete_by_document(self, document_id: str) -> None:
+        """Remove all vector entries belonging to document_id."""
+        collection = self._get_collection()
+        try:
+            collection.delete(where={"document_id": document_id})
+        except Exception as exc:
+            raise VectorStoreError("Failed to delete document vectors from ChromaDB.") from exc
+
+    def count(self) -> int:
+        """Return total number of indexed chunk vectors."""
+        collection = self._get_collection()
+        try:
+            return int(collection.count())
+        except Exception as exc:
+            raise VectorStoreError("Failed to count vectors in ChromaDB.") from exc
+
     def query(
         self,
         query_embedding: list[float],
@@ -201,12 +211,7 @@ class ChromaVectorStore:
 
         n_results = min(top_k, total)
         try:
-            raw = collection.query(
-                query_embeddings=[query_embedding],
-                n_results=n_results,
-                where=where,
-                include=["documents", "metadatas", "distances"],
-            )
+            raw = self._nearest(collection, query_embedding, n_results, where, total)
         except Exception as exc:
             raise VectorStoreError("ChromaDB similarity query failed.") from exc
 
@@ -237,6 +242,64 @@ class ChromaVectorStore:
                 )
             )
         return results
+
+    def _nearest(
+        self,
+        collection,
+        query_embedding: list[float],
+        n_results: int,
+        where: dict[str, Any] | None,
+        total: int,
+    ) -> dict[str, Any]:
+        """Return the nearest chunks by cosine distance, shaped like ``Collection.query``."""
+        exact = total <= EXACT_SEARCH_LIMIT or (
+            where is not None
+            and len(collection.get(where=where, include=[], limit=EXACT_SEARCH_LIMIT + 1)["ids"])
+            <= EXACT_SEARCH_LIMIT
+        )
+        if not exact:
+            raw = collection.query(
+                query_embeddings=[query_embedding],
+                n_results=min(total, max(n_results * 10, _MIN_CANDIDATES)),
+                where=where,
+                include=["documents", "metadatas", "distances"],
+            )
+            return {
+                key: [(raw.get(key) or [[]])[0][:n_results]]
+                for key in ("ids", "documents", "metadatas", "distances")
+            }
+
+        ids: list[str] = []
+        distances: list[float] = []
+        query = np.asarray(query_embedding, dtype=np.float64)
+        query_norm = np.linalg.norm(query)
+        offset = 0
+        while True:
+            page = collection.get(where=where, include=["embeddings"], limit=_PAGE_SIZE, offset=offset)
+            if not page["ids"]:
+                break
+            vectors = np.asarray(page["embeddings"], dtype=np.float64)
+            norms = np.linalg.norm(vectors, axis=1) * query_norm
+            similarity = np.divide(vectors @ query, norms, out=np.zeros(len(norms)), where=norms > 0)
+            ids.extend(page["ids"])
+            distances.extend((1.0 - similarity).tolist())
+            offset += len(page["ids"])
+        if not ids:
+            return {"ids": [[]], "documents": [[]], "metadatas": [[]], "distances": [[]]}
+
+        best = dict(sorted(zip(ids, distances), key=lambda pair: (pair[1], pair[0]))[:n_results])
+        got = collection.get(ids=list(best), include=["documents", "metadatas"])
+        # get() does not keep the requested order; ties are broken by paper position, not random id.
+        rows = sorted(
+            zip(got["ids"], got["documents"], got["metadatas"]),
+            key=lambda r: (best[r[0]], str(r[2].get("filename", "")), r[2].get("chunk_index", 0), r[0]),
+        )
+        return {
+            "ids": [[r[0] for r in rows]],
+            "documents": [[r[1] for r in rows]],
+            "metadatas": [[r[2] for r in rows]],
+            "distances": [[best[r[0]] for r in rows]],
+        }
 
 
 def _incompatible_message(stored: int | None, current: int) -> str:
