@@ -132,6 +132,11 @@ class DocumentService:
 
         existing = self._repo.get_by_sha256(sha256)
         if existing is not None:
+            if existing.status != DocumentStatus.READY:  # D7-02, D12-02
+                raise DocumentError(
+                    f"This file was uploaded before but is not usable (status: {existing.status.value}). "
+                    f"{existing.error_message or ''} Use Retry, or delete it and upload again.".replace("  ", " ")
+                )
             logger.info("Duplicate PDF detected (sha256=%s, existing_id=%s)", sha256, existing.id)
             return UploadResult(document=existing, is_duplicate=True, duplicate_kind="bytes")
 
@@ -218,6 +223,14 @@ class DocumentService:
                     )
                 )
         return BatchUploadResult(results=items)
+
+    def fail_interrupted(self) -> None:
+        """At startup, documents still pending/processing were cut off by a shutdown (D12-02)."""
+        for doc in self._repo.list_all():
+            if doc.status in (DocumentStatus.PENDING, DocumentStatus.PROCESSING):
+                self._repo.update_status(
+                    doc.id, DocumentStatus.FAILED, error_message="Processing was interrupted."
+                )
 
     def list_documents(self) -> list[Document]:
         """Return all documents in the library."""

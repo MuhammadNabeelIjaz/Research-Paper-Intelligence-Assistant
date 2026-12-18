@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import math
+import os
 import re
 import unicodedata
 from collections import Counter
@@ -381,7 +382,7 @@ def _clean_metadata_value(value: str | None) -> str | None:
     if not value:
         return None
     stripped = " ".join(unicodedata.normalize("NFKC", value).split()).strip()
-    return stripped or None
+    return stripped[:500] or None  # D13-07
 
 
 def _is_generic_title(title: str | None, file_path: Path) -> bool:
@@ -634,6 +635,11 @@ def extract_pdf_content(file_path: Path) -> ExtractionResult:
 
         if doc.page_count <= 0:
             raise CorruptedPDFError("PDF contains no pages.")
+
+        max_pages = int(os.getenv("MAX_PDF_PAGES", "2000"))  # D10-12
+        if doc.page_count > max_pages:
+            raise InvalidPDFError(f"PDF has {doc.page_count} pages; the limit is {max_pages}.")
+
 
         metadata = doc.metadata or {}
         embedded_title = _clean_metadata_value(metadata.get("title"))

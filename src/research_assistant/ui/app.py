@@ -53,6 +53,8 @@ def main() -> None:
         layout="wide",
     )
     st.title("Research Paper Intelligence Assistant")
+    # D12-12: on narrow screens wrap the tabs instead of cutting them off. Static CSS only.
+    st.html('<style>@media (max-width: 640px) { [role="tablist"] { flex-wrap: wrap; } }</style>')
     require_login()
     st.caption("Upload academic PDFs, search semantically, ask cited questions, summarize, and compare papers.")
 
