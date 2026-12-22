@@ -333,10 +333,11 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
     @app.delete("/documents/{document_id}")
     def delete_document(document_id: str) -> dict[str, str]:
         c: AppContainer = app.state.container
-    # D14-01: vectors go first. If that fails, the paper stays listed and can be deleted again.
-        c.doc_service.get_document(document_id)  # 404 before the vector store is touched
-        c.search_service.remove_document(document_id)
-        c.doc_service.delete_document(document_id)
+        # D14-01: vectors go first. If that fails, the paper stays listed and can be deleted again.
+        with c.search_service.write_lock:
+            c.doc_service.get_document(document_id)  # 404 before the vector store is touched
+            c.search_service.remove_document(document_id)
+            c.doc_service.delete_document(document_id)
         return {"status": "deleted", "document_id": document_id}
 
     @app.post("/documents/{document_id}/index", response_model=IndexResponse)

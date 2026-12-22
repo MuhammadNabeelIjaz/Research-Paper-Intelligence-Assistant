@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
+import threading
 from collections.abc import Sequence
 
 from research_assistant.chunking.service import ChunkingService
@@ -33,8 +34,15 @@ class SearchService:
         self._chunking = chunking_service
         self._embeddings = embedding_provider
         self._store = vector_store
+        # D14-01: indexing and deletion must not overlap, or vectors can be written back after a delete.
+        self.write_lock = threading.RLock()
 
     def index_document(self, document_id: str, *, force: bool = False) -> IndexResult:
+        """Index one document while holding the write lock (D14-01). See ``_index_document``."""
+        with self.write_lock:
+            return self._index_document(document_id, force=force)
+
+    def _index_document(self, document_id: str, *, force: bool = False) -> IndexResult:
         """Ensure document is chunked, embed its chunks, and upsert into ChromaDB.
 
         The outcome is always recorded on the document (``index_state``): ``indexed``, ``no_chunks`` or

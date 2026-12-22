@@ -6,7 +6,7 @@ import logging
 import sqlite3
 import uuid
 from collections.abc import Sequence
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 from research_assistant.documents.quarantine import Quarantine
 from research_assistant.documents.exceptions import (
@@ -282,6 +282,18 @@ class DocumentService:
                 )
         return BatchUploadResult(results=items)
 
+    def _stored_path(self, doc: Document) -> Path:
+        """The document's PDF in the current storage folder, else the recorded path (D14-03).
+
+        The record holds an absolute path, which goes stale when the data folder is moved or restored.
+        The current folder is preferred, so deleting from a copied library cannot remove the original's file.
+        """
+        name = PureWindowsPath(doc.file_path).name  # splits on both / and \\
+        local = self._storage_dir / name
+        if name.startswith(f"{doc.id}_") and local.is_file():
+            return local
+        return Path(doc.file_path)
+
     def fail_interrupted(self) -> None:
         """At startup, documents still pending/processing were cut off by a shutdown (D12-02)."""
         for doc in self._repo.list_all():
@@ -310,13 +322,13 @@ class DocumentService:
         """Delete a document from the database and remove its stored PDF file."""
         doc = self.get_document(doc_id)
         self._repo.delete_document(doc_id)
-        self._remove_file_quietly(Path(doc.file_path))
+        self._remove_file_quietly(self._stored_path(doc))
         logger.info("Deleted document '%s' (id=%s)", doc.filename, doc_id)
 
     def retry_processing(self, doc_id: str) -> Document:
         """Retry extraction for an existing document."""
         doc = self.get_document(doc_id)
-        file_path = Path(doc.file_path)
+        file_path = self._stored_path(doc)
         if not file_path.is_file():
             self._repo.update_status(
                 doc_id,
@@ -328,18 +340,10 @@ class DocumentService:
         self._fingerprint_document(doc_id)
         return self._repo.get_by_id(doc_id) or document
 
-    @staticmethod
-    def _remove_file_quietly(path: Path) -> None:
-        try:
-            if path.exists():
-                path.unlink()
-        except OSError as exc:
-            logger.warning("Could not remove PDF file '%s': %s", path, exc)
-
     def refresh_metadata(self, doc_id: str) -> Document:
         """Re-read title/authors/year from the stored PDF without touching pages or chunks (F3/F4 re-sync)."""
         doc = self.get_document(doc_id)
-        file_path = Path(doc.file_path)
+        file_path = self._stored_path(doc)
         if not file_path.is_file():
             raise DocumentStorageError("Stored PDF file is missing.")
         extraction = extract_pdf_content(file_path)
@@ -354,3 +358,11 @@ class DocumentService:
         )
         assert updated is not None
         return updated
+
+    @staticmethod
+    def _remove_file_quietly(path: Path) -> None:
+        try:
+            if path.exists():
+                path.unlink()
+        except OSError as exc:
+            logger.warning("Could not remove PDF file '%s': %s", path, exc)
