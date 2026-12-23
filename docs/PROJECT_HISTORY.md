@@ -40,6 +40,10 @@ local `origin/main`, so compare them before any push.
 - Nothing was pushed or merged, and no history was rewritten. The owner's `main` and the reconstructed history described
   above were not changed, because they are not in this package.
 - The commit timestamps are the real times of the work, not planned or reconstructed dates.
+- A later continuation request asked for a measured improvement loop on branch
+  `fix/rpia-continuous-quality-improvement`, created from the revision branch. That loop is blocked by missing research
+  papers, human-verified ground truth and a language-model key; see the continuous improvement log in
+  [testing and evaluation](TESTING_AND_EVALUATION.md#continuous-improvement-log-branch-fixrpia-continuous-quality-improvement).
 
 ## How the history was produced
 

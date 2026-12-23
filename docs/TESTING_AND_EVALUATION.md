@@ -333,6 +333,56 @@ hash embeddings, extractive answers, outputs not checked against the papers):
 4. "What default values does Adam suggest for its hyper-parameters?" is refused, because "hyper" and "parameter" do not
    occur in the generated text, which says "default settings". The keyless provider matches words, not meanings. **Not fixed.**
 
+## Continuous improvement log (branch `fix/rpia-continuous-quality-improvement`)
+
+**Status: blocked by missing inputs. No measured improvement iteration has been run.** The loop needs the research
+papers, the questions with human-verified answers and passage references, human judgement records and, for generated
+answers, a language-model key. None of these is in the repository or the submitted package. The owner's round-1 judgements
+were made by one AI reviewer, so they are not human-verified ground truth.
+
+What can be measured from the recorded round-1 outputs is retrieval at paper level. `scripts/evaluate_retrieval.py`
+computes these from `docs/evaluation/02_Retrieval_Evaluation/retrieval_paper_level.csv`. Its output is
+`retrieval_metrics_round1_recorded.json` beside the original CSV. The original file is unchanged. The unit tests in
+`tests/test_retrieval_metrics.py` check each formula by hand.
+
+| Iteration | Retrieval, library (n = 13) | Retrieval, scoped (n = 13) | Answers, citations, summaries, comparison |
+|---|---|---|---|
+| Baseline, round 1 (`main`, recorded) | Hit@5 0.923, MRR 0.885, Recall@5 0.846, nDCG@5 0.846 | Hit@5 1.000, MRR 1.000, Recall@5 0.962, nDCG@5 0.970 | Owner's judgement only (0/13 fully correct; citations 13/22 manually; summaries 55/120; comparisons 22/48). Not reproducible from the package |
+| Iteration 1 (this branch, retrieval code unchanged) | Same as baseline (no retrieval change) | Same as baseline | Not measured (no human judgement, no LLM run) |
+
+Metric definitions (paper level, binary relevance; duplicates removed keeping the first rank): Hit@K is 1 if any gold paper
+is in the top K; Recall@K is the share of gold papers in the top K; MRR is the reciprocal rank of the first gold paper
+(0 if none in the top 5); nDCG@5 uses the ideal ranking for min(gold, 5) papers. The JSON file rounds to four decimals; the table above shows three.
+
+### Target status
+
+| Target | Value | Status |
+|---|---:|---|
+| Retrieval Hit@5 ≥ 90% | 92.3% library, 100% scoped (n = 13) | Numerically met on recorded round-1 outputs. **Not established**: 13 questions, gold labels from the owner (provenance not documented), paper level only, and the questions were used during development |
+| Retrieval MRR ≥ 0.85 | 0.885 library, 1.000 scoped | Same caveat as Hit@5 |
+| Answer correctness ≥ 90% | Not measured | Needs human judgement and a language-model run |
+| Citation correctness ≥ 95% | Not measured | Owner's 22-citation sample, one AI reviewer, not reproducible |
+| Citation completeness ≥ 90% | Not measured | No expected citation sets |
+| Summary factual accuracy ≥ 90% | Not measured (round 1: 46% by owner's judgement) | Needs human judgement |
+| Multi-paper comparison correctness ≥ 90% | Not measured (round 1: 46% by owner's judgement) | Needs human judgement |
+| Regression test suite 100% passing | 396 passed, 1 deselected; the integration test fails here because the model host is blocked | Met for the offline suite; integration test blocked by the environment |
+| Critical application errors 0 | None seen in the tested paths (upload, search, Q&A, API start, Streamlit start) | Not a full acceptance test |
+
+The round-1 graphs still show round-1 results and are not changed, because no new verified result exists to put in them.
+
+### What is needed to continue the loop
+
+1. The ten research PDFs listed in `docs/RPIA_REAL_RESEARCH_PAPERS/PAPER_CATALOG.csv`, and the two sample papers in the
+   holdout list, with their hashes. The repository does not include them.
+2. The question set with expected answers and the passage or page that supports each one, marked as human-verified, with
+   the name and date of the person who verified it.
+3. The round-1 judgement records and the manual citation and relevance sheets, or a statement that they are not
+   available. Without them, the owner's accuracy numbers cannot be checked.
+4. A development and holdout split decided before tuning. The 16 unrun questions in this document are a candidate holdout.
+5. A language-model key for one configuration, to measure answer quality beyond the extractive fallback.
+
+Until these are supplied, any figure above is either a recorded round-1 result or a value computed from it.
+
 ## Improvement roadmap
 
 Round 2 on the branch implemented items 1, 2 and 4 (partly), item 3 for the gutter-crossing title case, item 6
