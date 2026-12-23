@@ -19,7 +19,8 @@ files, not by executing them. Run `pytest` yourself for current pass/fail result
 ## Inventory
 
 30 test files, 264 test functions in total (counted with
-`grep -c "^def test_" tests/test_*.py`).
+`grep -c "^def test_" tests/test_*.py`). Parametrized cases make pytest collect more tests than that: a
+collection run on 23 December 2026 gave 372 test cases.
 
 | File | Tests | Covers |
 |---|---:|---|
@@ -79,3 +80,18 @@ by reading its contents directly.
 The last two rows are inherently manual exercises (the brief asks for human judgment on retrieved-passage
 relevance and citation accuracy), so an automated test cannot fully stand in for them. `docs/EVALUATION.md`
 provides a starter question set and a place to record those manual judgments.
+
+## Last recorded run
+
+Recorded during the history correction on 23 December 2026, from the repository state at commit
+`deb9264` (the code is unchanged by the correction commits). Command:
+`python -m pytest -p no:cacheprovider -o addopts=""` in a virtual environment created from
+`requirements.txt`, Python 3.12.3.
+
+- Result: **371 passed, 1 failed** (372 collected), in about 18 seconds.
+- Failing test: `tests/test_semantic_search.py::test_local_onnx_embedding_provider_dimensions_and_semantic_ranking`.
+  It needs the ONNX embedding model, which is downloaded on first use. The sandbox used for this run blocks
+  outbound name resolution, so the download failed with `Name or service not known`. This is an environment
+  restriction; the test was not changed.
+
+Run the suite again on a machine with network access to confirm the model test passes.

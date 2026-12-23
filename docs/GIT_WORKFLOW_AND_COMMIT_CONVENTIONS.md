@@ -25,7 +25,8 @@ work. Propose any deviation and get the owner's approval **before** making it.
 No other type (`test`, `refactor`, `perf`, `ci` and so on) has been used. Adding one needs approval.
 Tests are committed **with** the change they test, not separately.
 
-The GitHub initial commit `80482da` predates these conventions.
+The GitHub initial commit `80482da` predates these conventions and carries a GitHub identity; see
+"Dates and identity".
 
 ## What makes a commit
 
@@ -41,6 +42,8 @@ A commit is one meaningful change that can be understood on its own and leaves t
 - `main` is always testable.
 - Code work goes on a short branch: `feature/<topic>` for new capabilities, `fix/<topic>` for corrections.
 - Merge with `git merge --no-ff` and a `merge: <outcome>` subject, then delete the branch.
+- The branch names used for the reconstructed history are not preserved in this repository; see
+  `DEVELOPMENT_HISTORY.md`.
 - Commit directly on `main` only for the foundation, documentation, and a single self-contained final change.
 - Do not rewrite, rebase or force-push commits that are merged or shared.
 
@@ -51,13 +54,17 @@ is in `DEVELOPMENT_HISTORY.md`. Numbers are planning labels, not part of commit 
 
 ## Dates and identity
 
-- Author and committer: `muhammad_nabeel_ijaz` with the owner's configured email.
+- Author and committer: `muhammad_nabeel_ijaz` with the owner's configured identity. The exception is the
+  initial commit `80482da`, which was created on GitHub and carries a GitHub identity.
 - Dates are the real time of the operation. Never set `GIT_AUTHOR_DATE` or `GIT_COMMITTER_DATE` to another
   time, and never present reconstructed or later work as original development.
+- The commits from `67149de` to `deb9264` do not follow this rule. Their stored dates were set by a rewrite
+  on 23 December 2026, which was not approved; see `PROVENANCE.md`. That rewrite is not a precedent.
 - Amending is allowed only before a commit is merged or shared.
 - If history ever has to be rewritten (for example to remove a secret): get approval, keep genuine author
   dates, use the actual rewrite time as committer date, and record old and new hashes.
-- `Reconstructed: yes` marks commits made during the reconstruction that ended at `v0.1.0`.
+- `Reconstructed: yes` marks commits made during the reconstruction that ended at `v0.1.0`. Two merge commits
+  from that reconstruction (`a9c38f7`, `4e472f9`) lack it; they were not rewritten to add it.
   **Do not add it to later work.**
 - State AI assistance honestly where it materially applies.
 
@@ -74,7 +81,8 @@ Line endings are stored as in the source files; clone with `-c core.autocrlf=fal
 ## Tags, releases and pushing
 
 - Annotated tags `vMAJOR.MINOR.PATCH`, created only after verification, with the real creation date.
-- Never move or reuse a tag.
+- Never move or reuse a tag. The `v0.1.0` tag was moved twice during the 23 December 2026 rewrite; see
+  `PROVENANCE.md`. It is recorded as it stands and must not be moved again.
 - Push nothing without the owner's explicit approval.
 
 ## Evaluation work and later improvements

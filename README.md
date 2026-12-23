@@ -411,6 +411,9 @@ UI, token mismatches, embedding model download failures, indexing failures, and 
 | [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) | Common problems and how to resolve them |
 | [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md) | Known limitations, verified against the code |
 | [`docs/sample_papers/SOURCES.md`](docs/sample_papers/SOURCES.md) | Source and license of the bundled sample PDFs |
+| [`docs/DEVELOPMENT_HISTORY.md`](docs/DEVELOPMENT_HISTORY.md) | What the Git history is, and which commits are genuine or reconstructed |
+| [`docs/PROVENANCE.md`](docs/PROVENANCE.md) | Evidence, timeline and limitations of the reconstruction and the history rewrite |
+| [`docs/GIT_WORKFLOW_AND_COMMIT_CONVENTIONS.md`](docs/GIT_WORKFLOW_AND_COMMIT_CONVENTIONS.md) | Commit, branch, tag and date conventions |
 
 ## License
 
