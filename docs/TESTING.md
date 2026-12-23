@@ -84,7 +84,7 @@ provides a starter question set and a place to record those manual judgments.
 ## Last recorded run
 
 Recorded during the history correction on 23 December 2026, from the repository state at commit
-`deb9264` (the code is unchanged by the correction commits). Command:
+`b99bbf4` (the code is unchanged by the correction commits). Command:
 `python -m pytest -p no:cacheprovider -o addopts=""` in a virtual environment created from
 `requirements.txt`, Python 3.12.3.
 

@@ -20,7 +20,7 @@ it was produced, with the evidence and the limitations, is in [`PROVENANCE.md`](
 ## What the trailer means
 
 Each commit created during the reconstruction carries the trailer `Reconstructed: yes`. Of the 42 later
-commits, 40 carry it. The two merge commits without it are `a9c38f7` (merge: LLM providers and cited question answering), `4e472f9` (merge: structured summaries and multi-paper comparison). Those merges are part of the
+commits, 40 carry it. The two merge commits without it are `6f14bbb` (merge: LLM providers and cited question answering), `600d0b3` (merge: structured summaries and multi-paper comparison). Those merges are part of the
 reconstruction too; they were left without the trailer when the history was built, and the history was
 not rewritten to add it.
 
@@ -32,44 +32,43 @@ Feature and fix branch names are **not preserved** in this repository. The 14 me
 ## Milestones
 
 The milestone labels C1 to C28 are planning labels. Commit subjects do not contain them. The table gives
-the commit each milestone has in the current HEAD, and the commit it had in the reconstruction state S0
-before the history was rewritten. S0 commits remain reachable through the reflog and the packed `v0.1.0`
-tag object; see `PROVENANCE.md`.
+the commit each milestone has in the clean repository, and the commit it had in the pre-cleanup repository
+(archived in `ARCHIVE_pre_cleanup/`). The pre-cleanup hashes no longer exist in this repository.
 
-| Milestone | Commit in current HEAD | Commit in reconstruction state S0 | Subject |
+| Milestone | Commit in clean repository | Commit in pre-cleanup repository (archived) | Subject |
 |---|---|---|---|
-| C1 | `67149de` | `c598147` | chore: establish project foundation |
-| C2 | `b5da5e9` | `c947309` | feat: add PDF upload and document management |
-| C3 | `84e580f` | `47a0503` | feat: improve PDF text extraction and cleanup |
-| C4 | `b507a6a` | `721ece1` | feat: add section-aware chunking and storage |
-| C5 | `c3c5dc5` | `3f1a62d` | feat: add embedding providers and vector store |
-| C6 | `99d4cf2` | `e3ae219` | feat: add semantic search across papers |
-| C7 | `0211afc` | `ed66a20` | feat: add LLM providers with extractive fallback |
-| C8 | `3aa9996` | `88346dc` | feat: answer questions with page citations |
-| C9 | `931fa0a` | `c33a39e` | feat: add structured paper summaries |
-| C10 | `9ecd698` | `2f7397a` | feat: add multi-paper comparison |
-| C11 | `d4a3295` | `2e129ae` | feat: expose services through FastAPI |
-| C12 | `f299d88` | `65dc1dd` | feat: add Streamlit interface |
-| C13 | `031a363` | `02e9aa4` | fix: track schema version, ingestion warnings and index state |
-| C14 | `2a29cb1` | `5594c51` | fix: improve title, author and year extraction |
-| C15 | `1e8b368` | `d26a9c5` | fix: detect duplicate and near-duplicate papers |
-| C16 | `381c2a1` | `7377187` | fix: tighten evidence selection and disagreement reporting |
-| C17 | `3d5b0ee` | `6cff5f3` | fix: preserve vectors on failed reindex and recover lost ones |
-| C18 | `c4d45c1` | `58aa3f3` | fix: sanitize displayed text and protect requests |
-| C19 | `7a7f98b` | `cb466ec` | feat: add optional API and UI authentication |
-| C20 | `c6c334a` | `39bce18` | fix: handle columns, unreadable text and exact re-ranking |
-| C21 | `4df6c7a` | `a359cce` | fix: harden upload, health and error handling |
-| C22 | `2735e5e` | `f4f8369` | feat: add optional LLM claim verification |
-| C23 | `88a5e1e` | `02e5df4` | fix: quarantine rejected files and limit hostile PDFs |
-| C24 | `7992ad8` | `ec031ba` | fix: improve refusals, summaries and comparisons |
-| C25 | `623e90e` | `705e554` | fix: keep deletion and stored paths consistent and portable |
-| C26 | `c1d834a` | `9352534` | docs: add user, architecture and testing documentation |
-| C27 | `558d7d3` | `dc0f058` | docs: record dataset sources and reconstruction history |
-| C28 | `deb9264` | `b99bbf4` | docs: add Git workflow and commit conventions |
+| C1 | `c598147` | `c598147` | chore: establish project foundation |
+| C2 | `c947309` | `c947309` | feat: add PDF upload and document management |
+| C3 | `47a0503` | `47a0503` | feat: improve PDF text extraction and cleanup |
+| C4 | `721ece1` | `721ece1` | feat: add section-aware chunking and storage |
+| C5 | `3f1a62d` | `3f1a62d` | feat: add embedding providers and vector store |
+| C6 | `e3ae219` | `e3ae219` | feat: add semantic search across papers |
+| C7 | `ed66a20` | `ed66a20` | feat: add LLM providers with extractive fallback |
+| C8 | `88346dc` | `88346dc` | feat: answer questions with page citations |
+| C9 | `c33a39e` | `c33a39e` | feat: add structured paper summaries |
+| C10 | `2f7397a` | `2f7397a` | feat: add multi-paper comparison |
+| C11 | `2e129ae` | `2e129ae` | feat: expose services through FastAPI |
+| C12 | `65dc1dd` | `65dc1dd` | feat: add Streamlit interface |
+| C13 | `02e9aa4` | `02e9aa4` | fix: track schema version, ingestion warnings and index state |
+| C14 | `5594c51` | `5594c51` | fix: improve title, author and year extraction |
+| C15 | `d26a9c5` | `d26a9c5` | fix: detect duplicate and near-duplicate papers |
+| C16 | `7377187` | `7377187` | fix: tighten evidence selection and disagreement reporting |
+| C17 | `6cff5f3` | `6cff5f3` | fix: preserve vectors on failed reindex and recover lost ones |
+| C18 | `58aa3f3` | `58aa3f3` | fix: sanitize displayed text and protect requests |
+| C19 | `cb466ec` | `cb466ec` | feat: add optional API and UI authentication |
+| C20 | `39bce18` | `39bce18` | fix: handle columns, unreadable text and exact re-ranking |
+| C21 | `a359cce` | `a359cce` | fix: harden upload, health and error handling |
+| C22 | `f4f8369` | `f4f8369` | feat: add optional LLM claim verification |
+| C23 | `02e5df4` | `02e5df4` | fix: quarantine rejected files and limit hostile PDFs |
+| C24 | `ec031ba` | `ec031ba` | fix: improve refusals, summaries and comparisons |
+| C25 | `705e554` | `705e554` | fix: keep deletion and stored paths consistent and portable |
+| C26 | `9352534` | `9352534` | docs: add user, architecture and testing documentation |
+| C27 | `dc0f058` | `dc0f058` | docs: record dataset sources and reconstruction history |
+| C28 | `b99bbf4` | `b99bbf4` | docs: add Git workflow and commit conventions |
 
 ## Tags
 
-The annotated tag `v0.1.0` currently points to `deb9264` (the commit that is the current HEAD at the time
+The annotated tag `v0.1.0` currently points to `b99bbf4` (the commit that is the current HEAD at the time
 of this correction). The tag was re-pointed twice during the rewrite described in `PROVENANCE.md`. Its
 annotation text was written during the reconstruction and describes a test run; the test results recorded
 on 23 December 2026 during this correction are in `TESTING.md` and `PROVENANCE.md`.

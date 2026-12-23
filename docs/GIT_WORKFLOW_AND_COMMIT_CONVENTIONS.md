@@ -58,13 +58,13 @@ is in `DEVELOPMENT_HISTORY.md`. Numbers are planning labels, not part of commit 
   initial commit `80482da`, which was created on GitHub and carries a GitHub identity.
 - Dates are the real time of the operation. Never set `GIT_AUTHOR_DATE` or `GIT_COMMITTER_DATE` to another
   time, and never present reconstructed or later work as original development.
-- The commits from `67149de` to `deb9264` do not follow this rule. Their stored dates were set by a rewrite
+- The commits from `c598147` to `b99bbf4` do not follow this rule. Their stored dates were set by a rewrite
   on 23 December 2026, which was not approved; see `PROVENANCE.md`. That rewrite is not a precedent.
 - Amending is allowed only before a commit is merged or shared.
 - If history ever has to be rewritten (for example to remove a secret): get approval, keep genuine author
   dates, use the actual rewrite time as committer date, and record old and new hashes.
 - `Reconstructed: yes` marks commits made during the reconstruction that ended at `v0.1.0`. Two merge commits
-  from that reconstruction (`a9c38f7`, `4e472f9`) lack it; they were not rewritten to add it.
+  from that reconstruction (`6f14bbb`, `600d0b3`) lack it; they were not rewritten to add it.
   **Do not add it to later work.**
 - State AI assistance honestly where it materially applies.
 
