@@ -11,9 +11,10 @@ it was produced, with the evidence and the limitations, is in [`PROVENANCE.md`](
   against the live remote in this environment; the local remote-tracking reference records it.
 - The other **42 commits were created during a reconstruction on 23 December 2026 (UTC)**, between
   00:51 and 02:28 UTC. They were built from the finished project, not from a record of the original work.
-- The commit dates shown for those 42 commits in the current HEAD (14–22 December 2026, +05:00) are
-  **planned values applied by a later history rewrite**. They are not the dates on which any work was
-  done. Do not read them as development dates.
+- The stored dates of those 42 commits are the times at which each was created during the reconstruction
+  (23 December 2026, UTC). They are not the dates on which the original development work was done. An
+  intermediate history carried planned dates (14–22 December 2026) that were applied by an unapproved
+  rewrite; those dates are no longer used. See `PROVENANCE.md`.
 - The original development sequence of the project is **not present** in this repository. The earlier
   dated ranges that this file used to list were not verified and have been withdrawn.
 
@@ -68,16 +69,17 @@ the commit each milestone has in the clean repository, and the commit it had in 
 
 ## Tags
 
-The annotated tag `v0.1.0` currently points to `b99bbf4` (the commit that is the current HEAD at the time
-of this correction). The tag was re-pointed twice during the rewrite described in `PROVENANCE.md`. Its
-annotation text was written during the reconstruction and describes a test run; the test results recorded
+The annotated tag `v0.1.0` points to `b99bbf4`, the 43rd snapshot commit. The commits after it are
+documentation commits. Its tag object is byte-identical to the original tag object `6043340` that the
+pre-cleanup repository held in `packed-refs`. In the pre-cleanup repository the tag had been re-pointed
+twice during the rewrite described in `PROVENANCE.md`. Its annotation text was written during the reconstruction and describes a test run; the test results recorded
 on 23 December 2026 during this correction are in `TESTING.md` and `PROVENANCE.md`.
 
 ## Corrections to earlier statements
 
-This file previously said that each later commit "carries the real time it was created" and that "no date
-was backdated". Both statements were **wrong** for the current HEAD. The commit dates were changed by a
-rewrite on 23 December 2026 at about 03:44 and 03:54 UTC, and the planned dates they carry are listed in
-`PROVENANCE.md`. The earlier statement about amended commits also no longer holds for the current HEAD:
-the two commits that were amended during reconstruction (`88346dc` and `2e129ae` in S0) show equal author
-and committer dates in HEAD, because the rewrite set both to the same planned value.
+Earlier versions of this file said that each later commit "carries the real time it was created" and that "no
+date was backdated". Those statements were wrong for the intermediate history that existed before the
+repository cleanup. In that history, a rewrite on 23 December 2026 (about 03:44 and 03:54 UTC) set the commit
+dates to planned values, and it set the two amended commits (`88346dc` and `2e129ae` in the reconstruction
+state) to equal author and committer times. The clean repository restores the creation times recorded in the
+reconstruction state. Its two amended commits keep their recorded author and committer times, which differ.

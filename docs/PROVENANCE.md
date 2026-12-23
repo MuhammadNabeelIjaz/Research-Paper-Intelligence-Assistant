@@ -27,11 +27,13 @@ and dates refer to it, except where a clean-repository hash is given in the mapp
   AI assistance. It is not a record of the original development work.
 - The reconstruction produced 42 commits in about 98 minutes (00:51:00 to 02:28:46 UTC). Their author and
   committer times were the real creation times of those commits.
-- Two later operations, `filter-branch` rewrites at about 03:44 and 03:54 UTC on the same day, replaced the
-  commit hashes and set the author and committer dates to planned values in the 14–22 December 2026 range.
+- In the pre-cleanup repository, two later operations, `filter-branch` rewrites at about 03:44 and 03:54 UTC
+  on the same day, replaced the commit hashes and set the author and committer dates to planned values in the
+  14–22 December 2026 range.
   The rewrite was not approved and it breached the project's own date rules
   (`docs/GIT_WORKFLOW_AND_COMMIT_CONVENTIONS.md`, "Dates and identity").
-- The current HEAD is the result of that rewrite. Its dates are **not original development dates**.
+- The pre-cleanup HEAD was the result of that rewrite. Its dates were **not original development dates**. The
+  clean repository stores the creation times instead (see "Repository cleanup").
 - The only commit that predates the reconstruction and is treated as genuine is the initial commit
   `80482da`. Its presence on GitHub was not checked against the live remote in this environment.
 - The owner's original local development commits are **not present** in any source available to this
@@ -59,7 +61,7 @@ and dates refer to it, except where a clean-repository hash is given in the mapp
 |---|---|---|---|
 | S0 | `b99bbf4` | Reconstruction as cloned from the bundle | 23 Dec 2026, 00:51:00–02:28:46 UTC |
 | S1 | `8ba903e` | After the first rewrite (`refs/original/refs/heads/main`) | Planned values, 14–22 Dec 2026 (+05:00) |
-| S2 | `b99bbf4` | Current HEAD, the tag `v0.1.0` target as it stood before this correction | Planned values, 14–22 Dec 2026 (+05:00) |
+| S2 | `deb9264` | Pre-cleanup HEAD, the tag `v0.1.0` target as it stood before this correction (in the clean repository the same snapshot is `b99bbf4`) | Planned values, 14–22 Dec 2026 (+05:00) |
 
 The file contents (trees) and commit messages are identical across S0, S1 and S2. Only commit hashes,
 parent links to the rewritten commits, and dates differ.
@@ -86,12 +88,12 @@ variable was set during the rewrite. This is a **possible** explanation and has 
 | Commits | Status |
 |---|---|
 | `80482da` (initial, 14 Dec 2026) | Genuine candidate. Not verified against the GitHub remote in this environment. |
-| 42 commits from `c598147` to `b99bbf4` | Reconstructed. Dates are planned values, not development times. |
+| 42 commits from `c598147` to `b99bbf4` | Reconstructed. Stored dates are creation times in the clean repository; the pre-cleanup repository used planned values. Neither is a development time. |
 | Two merge commits `6f14bbb` and `600d0b3` | Reconstructed, without the trailer. |
 
 ## 6. Date changes
 
-The stored dates of the 42 reconstruction commits were changed from their creation times (23 Dec 2026, UTC)
+In the pre-cleanup repository, the stored dates of the 42 reconstruction commits were changed from their creation times (23 Dec 2026, UTC)
 to planned values (14–22 Dec 2026, +05:00). The planned values are recorded in the rewrite logs and match
 the stored dates exactly. The planned values are **not** development dates and are not claimed to be.
 

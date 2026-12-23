@@ -58,8 +58,9 @@ is in `DEVELOPMENT_HISTORY.md`. Numbers are planning labels, not part of commit 
   initial commit `80482da`, which was created on GitHub and carries a GitHub identity.
 - Dates are the real time of the operation. Never set `GIT_AUTHOR_DATE` or `GIT_COMMITTER_DATE` to another
   time, and never present reconstructed or later work as original development.
-- The commits from `c598147` to `b99bbf4` do not follow this rule. Their stored dates were set by a rewrite
-  on 23 December 2026, which was not approved; see `PROVENANCE.md`. That rewrite is not a precedent.
+- The 42 reconstruction commits `c598147` to `b99bbf4` were created during a reconstruction on 23 December 2026
+  (UTC). They are not original development work. An intermediate history with planned dates, set by an
+  unapproved rewrite, is recorded in `PROVENANCE.md`; that rewrite is not a precedent.
 - Amending is allowed only before a commit is merged or shared.
 - If history ever has to be rewritten (for example to remove a secret): get approval, keep genuine author
   dates, use the actual rewrite time as committer date, and record old and new hashes.
