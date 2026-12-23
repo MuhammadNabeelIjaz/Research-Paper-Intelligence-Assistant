@@ -7,7 +7,9 @@ the evidence files) or **not verified**.
 
 ## Repository cleanup (23 December 2026)
 
-This repository was rebuilt as a fresh Git repository. Its 45 commits reproduce the snapshots, messages,
+This repository was rebuilt as a fresh Git repository. Its first 45 commits reproduce the 45 commits of the
+pre-cleanup repository, and two later commits record the reference update and the date corrections. The
+reproduced commits keep the snapshots, messages,
 parent structure (including 14 merge commits) and stored metadata of the pre-cleanup repository. The
 initial commit is byte-identical to the original, including its GitHub signature (key ID
 `B5690EEEBB952194`, not verified offline). For the 43 snapshot commits, the stored author and committer
