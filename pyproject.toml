@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "research-paper-intelligence-assistant"
 version = "0.1.0"
-description = "Foundation for the Research Paper Intelligence Assistant."
+description = "Search, question, summarize and compare research papers, with page-level citations."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { file = "LICENSE" }
