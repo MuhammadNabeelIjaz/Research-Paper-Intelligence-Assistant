@@ -1,31 +1,68 @@
-"""Title inference must keep word spaces that exist only as gaps between PDF spans.
+"""Title inference must keep word spaces that a PDF expresses as separate spans.
 
-Found on the real corpus: RAG survey p.1 and Lost in the Middle gave titles such as "AugmentedGenerationforLarge",
-because the span texts were joined with no separator. A gap between spans is a word space; a span split inside a
-word has no gap and must stay joined.
+Found on the real corpus: RAG survey p.1 gave "Retrieval-AugmentedGenerationforLarge". Its title line is one
+line made of spans, and the space characters are whitespace-only spans. The old join skipped whitespace-only
+spans and joined the rest with nothing, so no space survived. A positional gap between spans is also a word space,
+while a span split inside a word has no gap and must stay joined.
+
+The page is a stub with the same span structure as that PDF, because a page built with insert_text puts each
+run on its own line and so does not exercise the span join.
 """
 
-from pathlib import Path
-
-import pymupdf
-
-from research_assistant.documents.processor import extract_pdf_content
+from research_assistant.documents.processor import _infer_title_from_first_page
 
 
-def test_title_keeps_word_spaces_that_are_only_gaps_between_spans(tmp_path: Path) -> None:
-    doc = pymupdf.open()
-    page = doc.new_page(width=595, height=842)
-    # Title words placed as separate spans, with a clear gap between words but none inside "Language".
-    page.insert_text((60, 90), "Retrieval-Augmented", fontsize=22)
-    page.insert_text((340, 90), "Generation", fontsize=22)
-    page.insert_text((60, 120), "Lan", fontsize=22)
-    page.insert_text((96, 120), "guage Models", fontsize=22)
-    for row, y in enumerate(range(170, 470, 16), start=1):
-        page.insert_text((60, y), f"Body paragraph line {row} of ordinary small text.", fontsize=9)
-    doc.save(tmp_path / "title.pdf")
-    doc.close()
+class _Rect:
+    width = 595.0
+    height = 842.0
 
-    title = extract_pdf_content(tmp_path / "title.pdf").title or ""
 
-    assert "Retrieval-Augmented Generation" in title
-    assert "Language Models" in title
+class _StubPage:
+    rect = _Rect()
+
+    def __init__(self, title_lines: list[list[tuple[float, float, str]]], body_size: float = 9.0) -> None:
+        self._blocks = []
+        y = 90.0
+        for spans in title_lines:
+            self._blocks.append(_line_block(y, 22.0, spans))
+            y += 30.0
+        for row in range(1, 30):
+            self._blocks.append(_line_block(200.0 + row * 14, body_size, [(60.0, 60.0 + 4.5 * 40, "Body paragraph line of ordinary small text here now.")]))
+
+    def get_text(self, kind: str = "text", *args, **kwargs):
+        assert kind == "dict"
+        return {"blocks": self._blocks}
+
+
+def _line_block(y: float, size: float, spans: list[tuple[float, float, str]]) -> dict:
+    return {
+        "type": 0,
+        "lines": [{
+            "bbox": (spans[0][0], y - size, spans[-1][1], y),
+            "spans": [{"bbox": (x0, y - size, x1, y), "size": size, "text": text} for x0, x1, text in spans],
+        }],
+    }
+
+
+def test_title_keeps_word_spaces_expressed_as_whitespace_spans() -> None:
+    line = [
+        (96.0, 302.0, "Retrieval-Augmented"),
+        (302.0, 310.0, " "),
+        (310.0, 416.0, "Generation"),
+        (416.0, 425.0, " "),
+        (425.0, 453.0, "for"),
+    ]
+    title = _infer_title_from_first_page(_StubPage([line]))
+
+    assert title == "Retrieval-Augmented Generation for"
+
+
+def test_title_keeps_a_word_split_into_spans_without_a_gap() -> None:
+    line = [
+        (96.0, 150.0, "Lan"),
+        (150.0, 210.0, "guage"),
+        (216.0, 260.0, "Models"),
+    ]
+    title = _infer_title_from_first_page(_StubPage([line]))
+
+    assert title == "Language Models"
