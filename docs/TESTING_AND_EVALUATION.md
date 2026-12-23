@@ -1,0 +1,440 @@
+# Testing and evaluation
+
+## Automated tests
+
+```bash
+pip install -e ".[dev]"
+pytest                   # offline suite, integration test excluded
+pytest -m integration    # real MiniLM model (about 80 MB download on first use)
+```
+
+The integration test fails, rather than skips, if the model cannot be obtained.
+`test_local_embedding_adapter.py` uses a stand-in model, so it does not show that the real model works.
+Identifiers such as `D9-01` or `Stage 14` in tests refer to a tracking log that is not in this repository.
+
+### Inventory
+
+31 test files, 267 test functions in total (counted with
+`grep -c "^def test_" tests/test_*.py`). Parametrized cases make pytest collect more tests than that: a
+collection run on 23 December 2026 gave 375 test cases (374 offline and 1 integration).
+
+| File | Tests | Covers |
+|---|---:|---|
+| `test_document_evidence_and_metadata.py` | 33 | Evidence/citation construction and document metadata handling |
+| `test_local_embedding_adapter.py` | 3 | The local embedding provider’s own logic, offline, with a stand-in model |
+| `test_pdf_processing.py` | 25 | PDF validation, sanitization, hashing, and PyMuPDF text extraction |
+| `test_document_management.py` | 17 | `DocumentService`: upload, deduplication, delete, retry, consistency |
+| `test_text_chunking.py` | 16 | The section-aware recursive chunking engine |
+| `test_chunking_service.py` | 14 | `ChunkRepository` and `ChunkingService` (unit + integration) |
+| `test_pdf_quarantine_and_cleanup.py` | 11 | Quarantine of rejected uploads and its cleanup limits |
+| `test_llm_grounding_and_verification.py` | 11 | The optional second-model grounding verifier and related claim checks |
+| `test_pdf_security_and_refusals.py` | 10 | Malformed/unsafe PDF refusal behavior |
+| `test_error_handling_and_input_limits.py` | 10 | Input limits and error-path behavior across the API |
+| `test_vector_reindexing_and_recovery.py` | 9 | Re-indexing failure recovery (previous vectors/chunks are restored) |
+| `test_authentication.py` | 9 | API token, UI password, and session rules |
+| `test_database_operations.py` | 8 | SQLite initialization, CRUD, cascade deletion |
+| `test_rag_service.py` | 7 | RAG Q&A, structured summaries, and paper comparison (unit + integration) |
+| `test_pdf_extraction_edge_cases.py` | 7 | PDF extraction edge cases |
+| `test_paper_comparison_and_synthesis.py` | 7 | Multi-paper comparison and conflict/disagreement detection |
+| `test_core_config_and_startup.py` | 7 | Configuration loading, logging, and the application entry point |
+| `test_api_security_and_sanitization.py` | 7 | API-level security and input sanitization |
+| `test_semantic_search.py` | 6 | Embeddings, the ChromaDB vector store, and semantic search |
+| `test_query_coverage_and_filtering.py` | 6 | Query term coverage and result filtering |
+| `test_evidence_selection_and_references.py` | 6 | Evidence selection and reference-list handling |
+| `test_evidence_grounding.py` | 6 | Model text must be supported by the passages it cites |
+| `test_quality_and_regression_fixes.py` | 5 | Assorted regression fixes |
+| `test_health_limits_and_privacy.py` | 5 | `/health` behavior, resource limits, privacy-sensitive logging |
+| `test_unreadable_pdf_detection.py` | 4 | Unreadable/garbled font extraction is reported, not silently indexed |
+| `test_lexical_search_filtering.py` | 4 | The hash-embedding-only lexical shared-word filter |
+| `test_document_deletion_consistency.py` | 4 | Deletion must not leave orphaned vectors behind |
+| `test_vector_recall.py` | 3 | Exact nearest-neighbor recall vs. approximate search |
+| `test_portable_file_paths.py` | 3 | Stored PDF paths remain valid after the data folder is moved/copied |
+| `test_api_endpoints.py` | 3 | End-to-end integration tests for the FastAPI backend and UI module |
+| `test_multicolumn_layout_preservation.py` | 1 | Multi-column PDF layout text-order preservation |
+
+### Recorded runs (23 December 2026, Linux, Python 3.12.3)
+
+| Run | Offline | Integration |
+|---|---|---|
+| Owner's run | 374 passed, 1 deselected | 1 passed with cached model; 1 failed without cache or network |
+| Documentation sandbox, no model access | 374 passed, 1 deselected | 1 failed: model host unreachable (environment) |
+| Evaluation round 1 | 372/372 | not separated at the time |
+| Before the integration test was separated | 371 passed, 1 failed (model unavailable) | |
+
+The official model host was blocked in the owner's run too, so the model came from the npm package
+`@xcidos/genesis-memory-model@0.1.0-alpha.1`. `model.onnx` SHA-256
+`6fd5d72fe4589f189f8ebc006442dbb529bb7ce38f8082112682524616046452` matches the Hugging Face release; other files were
+not hash-checked (three small config files were placeholders), and ChromaDB's own download was not exercised.
+
+## Evaluation round 1
+
+Code: tag `v0.1.0`. Configuration: `extractive` LLM, local MiniLM embeddings, 10 real papers, 15 questions (13
+answerable). No external LLM was tested. Relevance, answer, citation, summary and comparison scores are **one AI
+reviewer's (Claude) judgement, not checked by the owner**, and are not a benchmark.
+
+| Measure | Result |
+|---|---|
+| Right paper ranked first / all expected papers in top 5 | 11/13 / 10/13 (paper level only) |
+| Precision@5 (65 passages: 16 relevant, 15 partly, 34 not) | 0.25 |
+| Questions with a relevant passage in top 5 | 7/13 |
+| Fully correct answers, library / scoped | 0/13 / 0/13 |
+| Partial / failed, library; scoped | 5 / 8; 6 / 7 |
+| Unanswerable questions refused | 4/4 runs (only two such questions) |
+| Answerable questions wrongly refused, library; scoped | Q8, Q10; Q8, Q10, Q12, Q13 |
+| Quoted text: at least 90% of words on cited page | 135/138 |
+| Quoted text: at least 80% of 6-word runs in order / under 50% | 105/138 / 21/138 |
+| Manual citation sample (22) | 13 correct, 9 garbled on the right page, 0 wrong page |
+| Structured summaries | 55/120 (21 fields correct, 13 partial, 26 wrong) |
+| Summary score per paper 01–10 (max 12) | 6, 8, 0, 5, 8, 7, 1, 5, 7, 8 |
+| Comparisons | 22/48 (Q11: 8/24, Q13: 14/24) |
+| Median search / answer time, CPU, no LLM | 0.41 s / 0.46 s |
+
+Main findings:
+
+- Two-column text is interleaved on some pages (confirmed on BERT and RAG Survey page 1; a heuristic flags 17 pages in
+  6 of 10 papers). BERT's summary scored 0, largely for this reason.
+- Extractive answers often quote passages near the topic without the value asked for. For Q2, Q5, Q6 and Q7 the value
+  was retrieved but missing or incomplete in the answer.
+- Q11 cites only one of the two papers it compares, so the cross-paper requirement is not met for that question.
+- Some refusals come from question wording ("sit", "acknowledge", "imply", "newer").
+- Q11 to Q13 have no reference answers. Retrieval hits do not prove a passage contains the answer.
+
+These results do not support calling answer quality acceptable. Tables and logs that quote paper text are held
+privately by the owner and are not in this package (for example `retrieval_relevance_manual.csv`,
+`citation_manual_check.csv`, `upload_log.jsonl`, `pytest_report.html`).
+
+### Evidence files and graphs
+
+- [Retrieval by paper](evaluation/02_Retrieval_Evaluation/retrieval_paper_level.csv)
+- [Extracted metadata against catalogue](evaluation/02_Retrieval_Evaluation/metadata_vs_catalog.csv) (year differs for papers 01 and 08)
+- [Column interleave check](evaluation/04_Citation_Evaluation/column_interleave_check.csv)
+- [Response times](evaluation/response_times.csv)
+- [Graphs](evaluation/graphs/) and [application screenshots](evidence/screenshots/)
+
+Graph 10 shows the 372/372 recorded at evaluation time. No training curves, RAGAS, recall or F1 are given: no model is
+trained, no LLM was run and passages are not exhaustively labelled.
+
+| File | Name | In one line |
+|---|---|---|
+| 00 | Accuracy Overview | All main results in one picture. Show this first. |
+| 01 | Dataset Overview | Size of the 10 papers: pages and text chunks. |
+| 02 | Retrieval Hit@k and MRR | Does search find the right paper, and how high? |
+| 03 | Answer Correctness | How many answers were full, partial or wrong. This is the weak point. |
+| 04 | Refusal Confusion Matrix | Does the app refuse when it should, and only then? |
+| 05 | Citation Text Check | Are quoted words really on the cited page, in the same order? |
+| 06 | Summary Scores Heatmap | Which summary fields work for which paper. |
+| 07 | Comparison Scores | Quality of the two paper comparisons. |
+| 08 | Column Mixing Pages | Known problem with two-column PDFs. |
+| 09 | Response Time | Speed of search and answering on the test machine. |
+| 10 | Test Results | 372 of 372 automated tests pass. |
+| 11 | Retrieval Relevance | Are the retrieved passages relevant? Required by the brief. |
+| 12 | Citation Manual Check | Do citations match the original pages? Required by the brief. |
+
+Not included, because the project cannot support them honestly:
+- Training accuracy or loss curves: the project trains no model.
+- Faithfulness, hallucination rate or RAGAS scores: not measured; no LLM was run.
+- Recall, F1 and ROC curves: nobody has labelled every relevant passage in the papers.
+
+## Datasets
+
+Ten papers in `RPIA_REAL_RESEARCH_PAPERS/`, listed in [PAPER_CATALOG.csv](RPIA_REAL_RESEARCH_PAPERS/PAPER_CATALOG.csv).
+
+- The PDFs were downloaded and uploaded by the project owner. URLs are the official locations; they were not re-downloaded to compare.
+- Year = first publication or first arXiv posting. Some files are later arXiv versions.
+- Licence is recorded only for the two PLOS papers (CC BY). "Not Available" means not established, not "no licence".
+- All PDFs have selectable text. Page 22 of paper 08 has very little text (not visually inspected).
+
+### Round-1 questions (expected behaviour in brackets)
+
+Single-paper semantic search
+1. What default values does Adam suggest for its hyper-parameters? [01: alpha 0.001, beta1 0.9, beta2 0.999, epsilon 1e-8]
+2. What share of tokens does BERT mask, and how are they replaced? [03: 15%; 80% [MASK], 10% random, 10% unchanged]
+
+Multiple sections
+3. How does ResNet define the degradation problem, and what evidence shows residual learning addresses it? [05]
+4. Why might the jointly trained pneumonia model look better internally than externally? [10: results and discussion]
+
+Methodology and datasets
+5. How was the cardiovascular cohort selected and split? [09: 378,256 patients; 75/25]
+6. How many task instances and repositories does SWE-bench contain? [08: 2,294 and 12]
+
+Results
+7. Which algorithm had the highest AUC for cardiovascular risk, and what was the baseline? [09: neural network 0.764; ACC/AHA 0.728]
+8. Where must the answer sit for models to use it best? [04: beginning or end]
+
+Limitations
+9. What limitations do the authors report for the pneumonia study? [10]
+10. What limitations does the cardiovascular study acknowledge? [09]
+
+Cross-paper comparison
+11. Compare the retrieval approach in paper 06 with the RAG paradigms described in paper 07.
+12. What does paper 04 imply for how a RAG system should order retrieved passages?
+13. Compare how papers 02 and 09 assess whether newer models beat established baselines.
+
+Unanswerable (RPIA should say the papers do not answer)
+14. What accuracy does GPT-5 achieve on SWE-bench?
+15. What was the hospital cost saving from using the neural network in paper 09?
+
+### Sample papers
+
+| Filename | Title | Authors | Source URL | License / Distribution |
+| :--- | :--- | :--- | :--- | :--- |
+| `attention_is_all_you_need_1706.03762.pdf` | Attention Is All You Need | Ashish Vaswani et al. (2017) | https://arxiv.org/abs/1706.03762 (`https://arxiv.org/pdf/1706.03762`) | arXiv.org perpetual, non-exclusive license to distribute |
+| `rag_lewis_et_al_2005.11401.pdf` | Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks | Patrick Lewis et al. (2020) | https://arxiv.org/abs/2005.11401 (`https://arxiv.org/pdf/2005.11401`) | arXiv.org perpetual, non-exclusive license to distribute |
+
+## Unrun holdout questions
+
+Sixteen questions on the two sample papers, not yet run. Do not tune on them. For each, judge retrieval as relevant,
+partly or not; open the cited page to judge the citation; and for unanswerable ones confirm the refusal.
+
+
+#### Single-paper questions — *Attention Is All You Need* (Vaswani et al., 2017)
+
+1. What architecture does this paper propose for sequence transduction?
+2. What is the purpose of multi-head attention, according to this paper?
+3. What datasets were used to evaluate the model, per the paper?
+4. What positional encoding method does the paper use, and why?
+5. What are the reported BLEU scores for the proposed model on the tasks evaluated?
+
+#### Single-paper questions — *Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks* (Lewis et al., 2020)
+
+6. How does the RAG model combine a parametric and a non-parametric memory component?
+7. What retriever does the paper use to fetch supporting documents?
+8. What tasks were used to evaluate RAG in this paper?
+9. What are the two RAG formulations (model variants) described in the paper?
+
+#### Cross-paper questions — whole library
+
+10. Do both papers use an attention mechanism, and if so, how does each paper describe its role?
+11. Compare how each paper evaluates its proposed method — what metrics or benchmarks does each use?
+12. Which of these two papers, if either, discusses retrieval over an external knowledge source?
+
+#### Conflicting-findings probe
+
+13. Do these two papers report consistent or conflicting claims about the limitations of purely
+    parametric (non-retrieval) language models? (Expected: the system should report whatever it finds in
+    the retrieved evidence, including stating there is no direct conflict if that is what the evidence
+    shows, rather than inventing a disagreement.)
+
+#### Unanswerable / insufficient-evidence questions (expect `INSUFFICIENT_EVIDENCE`)
+
+14. What was the model's performance on the SQuAD 2.0 benchmark? *(Neither paper evaluates on SQuAD 2.0;
+    expect the system to say the evidence is insufficient rather than guess a number.)*
+15. Who funded this research project, and what was the total grant amount? *(Funding amounts are not the
+    kind of detail either paper reports; expect insufficient evidence rather than a fabricated figure.)*
+
+#### Metadata-gap probe
+
+16. What is the publication venue (conference/journal) and page count of each uploaded paper, exactly as
+    extracted by the system (via `GET /documents`)? Confirm any field the system could not confidently
+    extract is reported as unknown/null rather than guessed, and check the `*_source` fields
+    (`title_source`, `authors_source`, `year_source`) to see whether each value came from embedded PDF
+    metadata or was inferred from the text.
+
+## Limitations
+
+- Accuracy is weak, as measured above. The extractive answer uses only the first three passages and cuts snippets at
+  400 characters.
+- Windows, Python 3.11, live LLM providers, Gemini embeddings and a browser session were not tested.
+- No screen-recorded demo is included.
+
+### Retrieval
+
+- **Approximate search beyond 10,000 candidates.** `search/vector_store.py::EXACT_SEARCH_LIMIT` re-ranks
+  candidate sets up to 10,000 chunks exactly; larger candidate pools fall back to ChromaDB's HNSW
+  approximate search, which is not guaranteed to surface the single best-matching chunk. For a personal
+  research library this ceiling is high, but it is not unlimited.
+- **The lexical "shared word" filter only activates for the keyless hash embedding provider.** It exists
+  to compensate for that provider's lack of real semantic understanding and is not a general hybrid
+  (dense + keyword) retrieval layer available with the local or Gemini embedding providers.
+
+### Metadata extraction
+
+- **Title/author/year extraction is heuristic**, based on pattern matching over a paper's front matter
+  (`documents/metadata.py`). Its own docstring states it was *"calibrated on the 10 Stage 3 papers only (2
+  real, 8 synthetic)"* and that *"their generality is an open item"* — this is the implementation's own
+  documented caveat, not an assumption added by this review. Papers with unusual front-matter layouts may
+  have incomplete or incorrect extracted metadata; every extracted field records its provenance
+  (embedded vs. inferred) so this can be audited per paper.
+- No OCR is implemented, matching the brief's "Out of Scope" list. Scanned, image-only PDFs will not
+  yield extractable text and will likely fail processing or produce an empty document.
+
+### LLM and embedding providers
+
+- **Free-tier availability and limits are external and can change.** Gemini, Groq, OpenRouter, and Hugging
+  Face each set their own rate limits and model availability independent of this project; the
+  `.env.example` default (`LLM_PROVIDER=extractive`) sidesteps this by not depending on any external API
+  until one is explicitly configured.
+- **The extractive fallback mode does not generate free-form natural language.** When no real LLM is
+  configured, answers/summaries/comparisons are assembled directly from retrieved passage text rather than
+  paraphrased or synthesized, which is a deliberate grounding guarantee but a different user experience
+  than a fully generative answer.
+
+- **Default Gemini models are retired.** The code defaults to `gemini-2.0-flash` (shut down by Google on
+  1 June 2026) and `text-embedding-004` (shut down on 14 January 2026). Set `LLM_MODEL` and `EMBEDDING_MODEL`
+  to current models. No Gemini call was tested.
+- The Hugging Face endpoint hard-coded in `rag/llm.py` was not tested and may no longer be current.
+
+### Concurrency and scale
+
+- PyMuPDF extraction is serialized behind a single process-wide lock (`upload_lock` in `api/app.py`)
+  because PyMuPDF is not thread-safe; concurrent uploads from multiple users will queue rather than run in
+  parallel. This matches the brief's statement that a single-process application is sufficient and that
+  distributed infrastructure is not required.
+- There is no multi-user account system; `API_TOKEN`/`UI_PASSWORD` gate the whole deployment, not
+  individual users (see [security](ARCHITECTURE.md#security)).
+
+## Improvement roadmap
+
+Accuracy improvement has not started. Nothing below is implemented; each item needs owner approval. Paths are under
+`src/research_assistant/`.
+
+**Status words.** *Confirmed*: reproduced on the code and real papers. *Observed*: the symptom is in the
+evaluation data, the cause is not established.
+
+### Priority
+
+| # | Problem | Cause status | Effort | Affects |
+|---|---|---|---|---|
+| 1 | Values cut off by the snippet limit | Confirmed | small | Q2, Q6, Q7 |
+| 2 | Only three passages reach the answer | Confirmed | small | Q5, Q7 |
+| 3 | Two-column pages are interleaved | Confirmed (BERT p.1, RAG Survey p.1) | medium | citations, summaries, retrieval |
+| 4 | Refusals triggered by wording | Confirmed | small to medium | Q8, Q10, Q12, Q13 |
+| 5 | Relevant passages not retrieved | Observed | unknown | Q1, Q8, Q9, Q10, Q13 |
+| 6 | Multi-paper questions cover one paper | Observed | medium | Q11 to Q13 |
+| 7 | Weak summary and comparison fields | Observed | large | 55/120, 22/48 |
+| 8 | Lost spaces in titles | Observed | small | papers 07, 08 |
+| 9 | No real LLM evaluated | Untested | needs a key | all answers |
+
+Effort is relative and not measured. Items 1 and 2 come first because they are small, certain and independent.
+Item 3 has the widest impact and changes stored text, so measure items 5 to 7 again after it.
+
+### 1. Values cut off by the snippet limit (confirmed)
+
+- **Evidence:** for Q2, Q6 and Q7 a retrieved passage contained the value and `best_sentences()` selected the
+  sentence in its top three, yet the returned snippet lacked it.
+- **Files:** `rag/evidence.py` (`best_sentences`).
+- **Root cause:** the three sentences are joined in document order and then cut at 400 characters, so a
+  selected later sentence is lost. Some single sentences exceed 400 characters (460 for Q7, 514 for Q2).
+- **Solution:** fill the limit in score order using whole sentences, then restore document order. For a
+  sentence longer than the limit, take a window around the matched terms.
+- **Tests:** best sentence placed last among long ones; one sentence over the limit; output still within it.
+- **Expected:** the passages above keep `15%`, `12 ... repositories` and `0.764` in their snippets. This does
+  not by itself guarantee a PASS verdict.
+- **Risks:** citation excerpts also use this function; check them.
+- **Validate:** rerun the 15 questions and the automated quote check.
+
+### 2. Only three passages reach the answer (confirmed)
+
+- **Evidence:** Q5's passage with `378,256` and `75%` was ranked fourth of five. For Q7 the passage with the
+  baseline `0.728` was also fourth.
+- **Files:** `rag/service.py` (`_synthesize_extractive_qa`, `hits[:3]`).
+- **Root cause:** the extractive answer quotes only the first three passages.
+- **Solution:** choose sentences across all relevant passages under one total length budget. Simply raising
+  three to five makes answers longer and noisier, so compare both.
+- **Tests:** answer value in the fourth passage; length budget respected; every line keeps its citation.
+- **Expected:** Q5's answer contains both values.
+- **Risks:** more irrelevant text. Do item 1 first.
+- **Validate:** rerun verdicts and record answer length before and after.
+
+### 3. Two-column pages are interleaved (confirmed)
+
+- **Evidence:** 9 of 22 sampled citations garbled; 21 of 138 quotes badly out of order; BERT summary 0/12. The
+  heuristic flagged 17 pages in 6 papers (it can over- or under-flag).
+- **Files:** `documents/processor.py` (`_cluster_columns_by_xgap`, `_extract_page_text_in_reading_order`).
+- **Root cause:** on BERT p.1 and RAG Survey p.1, short centred title or author lines cross the gap between
+  columns. They count as "narrow" blocks, merge the two column bands into one, and the page falls back to
+  plain sorting. With blocks crossing the page midline left out, both pages split into columns.
+- **Not confirmed:** that this explains the other flagged pages.
+- **Solution:** treat blocks that straddle the gutter as spanning blocks before building bands. A midline test
+  alone would be wrong for one- and three-column layouts, so derive the gutter from the body blocks.
+- **Tests:** synthetic page with a centred narrow title over two columns; one and three columns; full-width
+  figure in mid-page (the current code falls back there too).
+- **Expected:** fewer flagged pages and garbled citations; no change on single-column papers.
+- **Risks:** high, since it changes text, chunks and metadata. Compare extracted text for all pages before and
+  after. Existing libraries must be re-indexed.
+- **Validate:** reread the 22 sampled citations and every changed page of two papers by eye.
+
+### 4. Refusals triggered by wording (confirmed)
+
+- **Evidence:** refusals naming `sit`, `acknowledge`, `imply`, `asses`, `newer`.
+- **Files:** `rag/evidence.py` (`stem`, `content_terms`, `assess_question_evidence`).
+- **Root cause:** ordinary question verbs count as distinctive terms that must occur in the papers. The stemmer
+  is also inconsistent: `assess` becomes `asses` but `assesses` becomes `assess`.
+- **Solution:** fix the stemmer (keep a final `ss`), then decide how to treat question-framing words. A longer
+  stop-word list built from these questions would be overfitting; prefer a general rule.
+- **Tests:** stem pairs; unseen paraphrases of answerable and unanswerable questions.
+- **Expected:** fewer wrong refusals (now Q8 and Q10 library-wide; Q8, Q10, Q12, Q13 scoped), with unanswerable
+  refusals unchanged. Unrefused questions may still be answered badly until item 5.
+- **Risks:** more unsupported answers. Add more unanswerable questions first; two are too few.
+- **Validate:** report wrong refusals and wrong acceptances together.
+
+### 5. Relevant passages not retrieved (observed)
+
+- **Evidence:** precision@5 0.25. Adam's default values (p.2) and the `beginning or end` statement were not in
+  the top five; Q9 and Q10 returned mostly front matter.
+- **Files:** `chunking/chunker.py`, `search/service.py`, `search/vector_store.py`, `search/embeddings.py`.
+- **Root cause:** not established. Candidates: front-matter chunks matching the paper's topic words,
+  interleaved text (item 3), values inside algorithm boxes, no keyword search with the local model.
+- **Confirm first:** with the model available, record the rank of each expected passage and inspect its chunk.
+- **Solution (after confirming):** options are hybrid keyword and vector ranking, down-weighting front matter,
+  or using section names such as "Limitations". Change one at a time.
+- **Tests:** ranking tests with fixed fake embeddings.
+- **Expected:** more of the 13 questions with a relevant passage (now 7) and higher precision@5.
+- **Risks:** tuning to 15 questions. Keep a holdout.
+- **Validate:** judge the top five again by the same R/P/N rule.
+
+### 6. Multi-paper questions cover one paper (observed)
+
+- **Evidence:** Q11 retrieved five passages from paper 07 and none from 06; Q12 cited 06 and 07, not 04.
+- **Files:** `rag/service.py` (`answer_question`), `search/service.py`.
+- **Root cause:** partly established: library-wide retrieval has no per-paper quota, and "paper 06" is not
+  mapped to any document. The `/compare` path does take evidence per paper.
+- **Solution:** when two or more papers are selected or named by title, retrieve for each. Numbered references
+  come from this dataset's file names, so decide whether the product should understand them.
+- **Tests:** two-paper question returns citations from both.
+- **Expected:** Q11 cites both papers.
+- **Risks:** forcing coverage can add irrelevant passages.
+
+### 7. Weak summary and comparison fields (observed)
+
+- **Evidence:** summaries 55/120; `method` and `dataset` often pick related work, tables or fragments.
+- **Files:** `rag/evidence.py` (`select_field_evidence`, `FIELD_SPECS`).
+- **Root cause:** not established. Sentences are chosen by cue words and section bonuses; column mixing explains
+  part of it (BERT).
+- **Confirm first:** rescore after item 3, then log the candidate scores for each field scored 0.
+- **Solution:** likely stronger section preference and excluding tables and related work.
+- **Tests:** one case per confirmed failure type. **Expected:** higher scores on the same scale.
+- **Risks:** endless rule tuning. An LLM (item 9) may be the better route.
+
+### 8. Lost spaces in titles (observed)
+
+- **Evidence:** `Retrieval-AugmentedGenerationforLarge LanguageModels:ASurvey`, `CANLANGUAGEMODELSRESOLVE`.
+- **Files:** `documents/metadata.py`, `documents/processor.py`.
+- **Root cause:** not established; small-caps or letter-positioned titles are a guess.
+- **Solution:** after inspecting the PDF spans, rebuild spaces from character gaps.
+- **Tests:** generated PDF with the same construction. **Expected:** both titles match the catalogue.
+
+### 9. Real LLM, performance and reliability
+
+- Before any Gemini run, replace the retired default models (`gemini-2.0-flash`, `text-embedding-004`; see
+  [limitations](#limitations)).
+- No LLM provider has been evaluated, so grounding, claim checking and citation behaviour with generated text
+  are unknown. With a key, evaluate it as a separate configuration. A better model will not repair missing or
+  interleaved evidence.
+- Median search 0.41 s and answer 0.46 s on one CPU without an LLM: no measured performance problem.
+- Known limits, not exercised by the evaluation: approximate search above 10,000 chunks, serialised uploads,
+  no OCR ([limitations](#limitations)). Windows, Python 3.11, Gemini embeddings and browsers are untested.
+
+### Measuring improvement
+
+1. Keep round 1 unchanged. Add `evaluation/round-2_<version>/` with the same questions, papers, model, top-5,
+   scoring rules and commit hash. Ideally the student checks a sample of the judgements in both rounds.
+2. Before changing code, write a holdout set and do not tune on it. The 16 unrun questions in
+   the [holdout set](#unrun-holdout-questions) are one start; they use two other papers. Add unanswerable ones.
+3. One defect per `fix:` commit with its regression test on a `fix/` branch, following
+   [the conventions](PROJECT_HISTORY.md#git-conventions).
+
+### Needed from the owner
+
+Submission deadline, time available, and whether an LLM API key is available.

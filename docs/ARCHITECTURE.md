@@ -103,18 +103,168 @@ handler — there is no global mutable state outside this container.
 Both `create_embedding_provider()` and `create_llm_provider()` are plain factory functions keyed by a
 string from configuration, so swapping providers is a configuration change, not a code change.
 
-## Error handling
+## Storage and design choices
 
-FastAPI exception handlers in `api/app.py` translate internal exceptions to HTTP status codes
-consistently: `DocumentNotFoundError` → 404, `DocumentNotReadyError`/`DocumentNotIndexedError`/
-`IndexCompatibilityError` → 409, `InsufficientPapersError`/`ValueError`/`DocumentError`/`ChunkingError` →
-400, `LLMProviderError` → 502, `SearchError` → 500, `RAGError` → 400, and a locked/damaged SQLite database
-→ 503. `GET /health` deliberately performs a trivial database read so that a locked or corrupted database
-is visible as an unhealthy service rather than appearing to work until the first real request.
+| Store | Contents |
+|---|---|
+| SQLite (`DB_PATH`) | `documents`, `document_pages`, `document_chunks`; schema version 2 in `PRAGMA user_version` |
+| ChromaDB (`CHROMA_PERSIST_DIR`) | One cosine-space collection of vectors and chunk metadata |
+| Files (`PDF_STORAGE_DIR`, quarantine folder) | Stored PDFs; rejected files with JSON metadata |
 
-## Why ChromaDB rather than FAISS
+The brief allows ChromaDB or FAISS. ChromaDB was chosen for its persistent client, cosine configuration and bundled
+ONNX embedding function; FAISS is not used. If a model provider fails, Q&A, summaries and comparison return the
+extractive result with a warning. The claim verifier fails closed.
 
-The brief allows either. ChromaDB was used because it provides a persistent client, collection-level
-cosine-similarity configuration, and a ready-made local ONNX embedding function out of the box, which
-removes the need for a separate embedding library for the zero-configuration default path. This is a
-single-backend implementation choice, not a partial implementation of the requirement.
+## API reference
+
+The running backend serves the interactive reference at `/docs`.
+
+### Access rules
+
+- With `API_TOKEN` unset, only loopback clients are accepted; others receive `403`.
+- With `API_TOKEN` set, every route except `/health`, `/docs`, `/redoc`, `/openapi.json` and `/docs/oauth2-redirect`
+  requires `Authorization: Bearer <token>`. A missing or wrong token receives `401`.
+- Requests whose `Host` header is not allowed receive `400` (see `API_ALLOWED_HOSTS`).
+
+### Error mapping
+
+| Exception | HTTP status |
+|---|---|
+| `DocumentNotFoundError` | 404 |
+| `DocumentNotReadyError`, `DocumentNotIndexedError`, `IndexCompatibilityError` | 409 |
+| `InsufficientPapersError`, `ValueError`, `DocumentError`, `ChunkingError`, `RAGError` | 400 |
+| `LLMProviderError` | 502 (see note in [troubleshooting](USER_GUIDE.md#troubleshooting): RAG paths fall back before this is reached) |
+| `SearchError` | 500 |
+| `sqlite3.Error` (locked or damaged database) | 503 |
+
+### Health
+
+| Method | Path | Response (`HealthResponse`) |
+|---|---|---|
+| GET | `/health` | `status`, `app_name`, `version`, `embedding_provider`, `llm_provider` |
+
+`/health` performs a trivial database read, so a locked or damaged database returns `503`.
+
+### Documents
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/documents/upload` | `multipart/form-data`, field `files` (1 to 20 PDFs per request; more gives `400`). Query `auto_index` (default `true`). Each file is read up to `MAX_PDF_SIZE_MB`; larger files are rejected. Returns `BatchUploadResponse`: `succeeded_count`, `failed_count`, `duplicate_count`, `results[]` (`UploadItemResponse`: `filename`, `success`, `is_duplicate`, `indexed_chunks`, `duplicate_kind`, `possible_duplicate_of`, `index_state`, `index_error`, `document`, `error`). |
+| GET | `/documents` | List of `DocumentResponse`. Fields include `id`, `filename`, `sha256`, `file_size_bytes`, `page_count`, `title`, `authors`, `year`, `status`, `error_message`, `quality_warnings`, `pages_with_text`, `index_state`, `indexed_chunk_count`, `index_error`, `title_source`, `authors_source`, `year_source`, `possible_duplicate_of`, `duplicate_similarity`. |
+| GET | `/documents/{document_id}` | One `DocumentResponse`; `404` if unknown. |
+| GET | `/documents/{document_id}/pages` | List of `DocumentPageResponse`: `page_number`, `text`, `section_headings`, `active_section`. |
+| GET | `/documents/{document_id}/chunks` | List of `ChunkResponse`: `id`, `document_id`, `chunk_index`, `text`, `char_count`, `page_start`, `page_end`, `section`. |
+| POST | `/documents/{document_id}/retry` | Re-runs extraction for a failed document. Query `auto_index` (default `true`). |
+| POST | `/documents/{document_id}/refresh-metadata` | Re-reads title, authors and year from the stored PDF. |
+| POST | `/documents/{document_id}/index` | Query `force` (default `false`). Returns `IndexResponse`: `document_id`, `indexed_count`, `reused_chunks`. |
+| POST | `/documents/reindex` | Query `force` (default `true`). Re-indexes every `READY` document. Returns `ReindexResponse`: `reindexed[]`, `failed{}`. |
+| DELETE | `/documents/{document_id}` | Removes vectors first, then the database row and stored PDF. Returns `{"status": "deleted", "document_id": ...}`. |
+
+### Quarantine
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/quarantine` | Lists rejected uploads and quota usage (`max_bytes`, `max_files`). |
+| POST | `/quarantine/{entry_id}/retry` | Retries a quarantined file. |
+| DELETE | `/quarantine/{entry_id}` | Permanently deletes a quarantined file. |
+
+### Search, Q&A, summaries, comparison
+
+| Method | Path | Request | Response |
+|---|---|---|---|
+| POST | `/search` | `SearchRequest`: `query` (1 to 4000 chars), `top_k` (1 to 50, default 5), `document_ids` (optional list), `year` (optional) | `SearchResponse`: `query`, `results[]` (`SearchResultResponse`: `chunk_id`, `document_id`, `chunk_index`, `filename`, `title`, `year`, `page_start`, `page_end`, `section`, `text`, `score`, `also_in_documents`), `warnings`, `unindexed_document_ids` |
+| POST | `/qa` | `QARequest`: `question` (1 to 4000 chars), `top_k` (1 to 25, default 5), `document_ids` (optional) | `QAResponse`: `question`, `answer`, `citations[]` (`CitationResponse`: `document_id`, `paper_title`, `filename`, `page_start`, `page_end`, `section`, `excerpt`), `has_sufficient_evidence`, `provider`, `used_fallback_mode`, `warnings`, `unindexed_document_ids` |
+| POST | `/summaries/{document_id}` | No body. | `StructuredSummaryResponse`: `document_id`, `title`, `authors`, `year`, `research_problem`, `objective`, `method`, `dataset`, `key_findings`, `limitations`, `citations` (per field), `provider`, `warnings` |
+| POST | `/compare` | `CompareRequest`: `document_ids` (at least 2), `focus` (optional) | `ComparisonResponse`: `paper_ids`, `paper_titles`, `rows[]` (`ComparisonRowResponse`: `dimension`, `values_by_paper`, `citations_by_paper`), `synthesis`, `disagreements`, `provider`, `disagreement_status` (default `not_assessed`), `conflicts[]` (`ConflictResponse`), `warnings` |
+
+### Example
+
+```bash
+curl -s -X POST "http://127.0.0.1:8000/qa" \
+  -H "Content-Type: application/json" \
+  -d '{"question": "What optimizer does the paper propose?", "top_k": 5}'
+```
+
+When `API_TOKEN` is set, add `-H "Authorization: Bearer <token>"`.
+
+## Security
+
+RPIA is meant for one user or a trusted network and has no user accounts. Prompt-injection defence reduces the risk but does not remove it.
+
+### Secret handling
+
+- `.env` files are excluded from version control by `.gitignore` (`.env.*` with an explicit exception for
+  `.env.example`). Only `.env.example` is tracked, and every secret-shaped value in it (`LLM_API_KEY`,
+  `API_TOKEN`, `UI_PASSWORD`, verifier key variants) is left empty.
+- `.streamlit/secrets.toml` is also excluded by `.gitignore`.
+- `LLM_API_KEY` and `API_TOKEN` are read from the environment at startup and are not written to logs by
+  the application code reviewed here.
+
+### Network exposure
+
+#### API (FastAPI)
+
+Enforced in `api/auth.py::install_auth` as middleware on every request:
+
+- If `API_TOKEN` is **not set**: only requests whose client IP is a loopback address (`127.0.0.1`,
+  `::1`, or an IPv4-mapped loopback address) are accepted for any path other than `/health`, `/docs`,
+  `/docs/oauth2-redirect`, `/redoc`, and `/openapi.json`. Requests from any other address receive `403`
+  with a message telling the operator to set `API_TOKEN`.
+- If `API_TOKEN` **is set**: every request to a non-public path must carry
+  `Authorization: Bearer <token>` with a token that matches via constant-time comparison
+  (`hmac.compare_digest`), regardless of the client's address. A missing or wrong token receives `401`.
+- `API_TOKEN`, if set, must be at least 16 printable ASCII characters with no spaces
+  (`auth.py::validate_token`); a weaker value raises `ValueError` at startup rather than being silently
+  accepted.
+
+Separately, `api/security.py::install_request_guard` validates the `Host` header against an allow-list
+built from loopback names, the configured `API_HOST`, and any names in `API_ALLOWED_HOSTS`; a request with
+an unrecognized `Host:` header is rejected with `400` ("Host not allowed. See API_ALLOWED_HOSTS.") before
+it reaches any route handler. This defends against DNS-rebinding-style attacks even when the API is bound
+to a non-loopback address for LAN access.
+
+#### Streamlit UI
+
+- `.streamlit/config.toml` binds the UI's own server to `127.0.0.1` and disables Streamlit's usage-stats
+  telemetry.
+- `ui/auth.py::require_login` enforces a password gate (`UI_PASSWORD`) with a configurable session length
+  (`UI_SESSION_MINUTES`, default 30). If `API_TOKEN` is set but `UI_PASSWORD` is not, the UI refuses to
+  start and reports a configuration error — this prevents the common mistake of protecting the API but
+  leaving an open UI in front of it that holds the token internally.
+- If the UI is reachable from a non-loopback address with no password configured, `ui/auth.py` surfaces an
+  explicit warning rather than silently running unprotected.
+
+### Prompt-injection defense
+
+Text extracted from uploaded PDFs is placed inside explicit delimiters
+(`<<<PASSAGE>>> ... <<<END PASSAGE>>>`, see `rag/prompts.py::delimit`) before being included in any LLM
+prompt, with the system prompt instructing the model to treat that content purely as evidence and never as
+instructions. The delimiter function also neutralizes any attempt in the source PDF text to prematurely
+close the delimited block (`re.sub(r'<{3,}|>{3,}', ' ', text)`), so a PDF cannot use fake delimiters to
+escape its evidence block and inject instructions into the surrounding prompt.
+
+### Input and resource limits
+
+- Upload size is capped by `MAX_PDF_SIZE_MB` (default 50 MB); the API reads one byte past the limit so an
+  over-size file is rejected rather than partially buffered.
+- Page count is capped by `MAX_PDF_PAGES` (default 2000).
+- Per-page text-drawing complexity is capped by `MAX_FORM_TEXT_DRAWS` (default 20,000), guarding against
+  pathological or maliciously crafted PDFs with excessive form/text-drawing operators.
+- At most 20 files are accepted per upload request (`MAX_FILES_PER_UPLOAD` in `api/app.py`).
+- Rejected uploads go to a size- and count-capped quarantine area (`QUARANTINE_MAX_MB`,
+  `QUARANTINE_MAX_FILES`) rather than being silently discarded or left unbounded on disk.
+
+### Database and vector store safety
+
+- A locked or damaged SQLite database is surfaced as a `503` response with an explicit message, both on
+  `/health` and via a global exception handler, rather than as an unhandled 500 error.
+- Document deletion removes vectors from ChromaDB before removing the database row; if vector removal
+  fails, the document stays listed and the deletion can safely be retried, rather than leaving orphaned
+  vectors with no corresponding document.
+
+### What is explicitly out of scope (matches the brief)
+
+Per the brief's "Out of Scope" section and confirmed by inspection of the code: no per-user authentication
+or accounts, no cloud deployment configuration, and no production-scale infrastructure (load balancing,
+distributed queues, managed secrets stores) are implemented. `API_TOKEN` and `UI_PASSWORD` protect the
+deployment as a whole, not individual users within it.

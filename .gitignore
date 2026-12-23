@@ -234,3 +234,5 @@ Thumbs.db
 # Research PDFs are not redistributed
 *.pdf
 !tests/fixtures/*.pdf
+
+docs/evidence/screenshots/Graphs/*
