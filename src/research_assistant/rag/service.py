@@ -49,7 +49,10 @@ _SUMMARY_FIELDS: tuple[str, ...] = (
 )
 
 _TOKEN_RE = re.compile(r"[a-z0-9]+")
-_CROSS_PAPER_QUERY_RE = re.compile(r"(?i)\b(?:compare|comparison|difference|differ|versus|vs\.?|both|across|between|which (?:papers|studies|documents)|in the library)\b")
+_CROSS_PAPER_QUERY_RE = re.compile(
+    r"(?i)\b(?:compare|comparison|difference|differ|versus|vs\.?|both|across|between|"
+    r"which (?:papers?|studies|study|documents?)|in the library)\b"
+)
 
 _UNSUPPORTED = "was not supported by the passages it cited, so extracted text is shown instead"
 _UNCONFIRMED = "could not be confirmed by the second-model check, so extracted text is shown instead"
@@ -57,8 +60,23 @@ _MISSING = ("Not found in paper", "Not specified")
 
 
 _MODEL_PASSAGES = 24  # most passages per paper given to a language model
+_EXTRACTIVE_BUDGET_CHARS = 1600  # total length of an extractive answer (all passages share it)
 _RERANK_POOL = 20
 _RERANK_WEIGHT = 0.3
+
+
+def _best_passage_per_paper_first(hits: Sequence[SearchResult]) -> list[SearchResult]:
+    """Move the highest-ranked passage of each paper to the front, keeping the ranking otherwise."""
+    seen: set[str] = set()
+    leaders: list[SearchResult] = []
+    rest: list[SearchResult] = []
+    for hit in hits:
+        if hit.document_id in seen:
+            rest.append(hit)
+        else:
+            seen.add(hit.document_id)
+            leaders.append(hit)
+    return leaders + rest
 
 
 def _rerank_by_terms(question: str, results: Sequence[SearchResult]) -> list[SearchResult]:
@@ -345,6 +363,10 @@ class RAGService:
                 unindexed_document_ids=outcome.unindexed_document_ids,
             )
 
+        if len(scope_ids) > 1 and _CROSS_PAPER_QUERY_RE.search(cleaned_q):
+            # A question about several papers: each paper's best passage leads, so one paper cannot
+            # fill the answer on its own (roadmap item 6). Ordering only; sufficiency is unchanged.
+            relevant = _best_passage_per_paper_first(relevant)
         if unseen := ev.unseen_quantities(cleaned_q, (c.text for d in scope_ids for c in self._chunking.get_chunks(d))):
             warnings.append(
                 f"The question mentions {', '.join(unseen)}, which does not appear in the searched papers. "
@@ -353,14 +375,19 @@ class RAGService:
         warnings.extend(self._disagreement_warnings(relevant))
 
         terms = ev.content_terms(cleaned_q)
-        citations = [_citation_from_search(h, ev.best_sentences(h.text, terms) if terms else "") for h in relevant]
+        extractive_text, extractive_hits = self._extractive_answer(
+            relevant, cleaned_q, _labels(self._doc_repo.list_all())
+        )
+        extractive_citations = [
+            _citation_from_search(h, ev.best_sentences(h.text, terms) if terms else "") for h in extractive_hits
+        ]
         common = {"warnings": warnings, "unindexed_document_ids": outcome.unindexed_document_ids}
 
         if is_extractive:
             return RAGAnswer(
                 question=cleaned_q,
-                answer=self._synthesize_extractive_qa(relevant, cleaned_q, _labels(self._doc_repo.list_all())),
-                citations=citations,
+                answer=extractive_text,
+                citations=extractive_citations,
                 has_sufficient_evidence=True,
                 provider=self._llm.name,
                 used_fallback_mode=True,
@@ -385,8 +412,8 @@ class RAGService:
             logger.warning("LLM provider '%s' failed; falling back to extractive Q&A.", self._llm.name)
             return RAGAnswer(
                 question=cleaned_q,
-                answer=self._synthesize_extractive_qa(relevant, cleaned_q, _labels(self._doc_repo.list_all())),
-                citations=citations,
+                answer=extractive_text,
+                citations=extractive_citations,
                 has_sufficient_evidence=True,
                 provider="extractive-fallback",  # D10-13: the model wrote none of this
                 used_fallback_mode=True,
@@ -416,8 +443,8 @@ class RAGService:
             logger.warning("Unsupported answer from '%s' replaced by extractive Q&A.", self._llm.name)
             return RAGAnswer(
                 question=cleaned_q,
-                answer=self._synthesize_extractive_qa(relevant, cleaned_q, _labels(self._doc_repo.list_all())),
-                citations=citations,
+                answer=extractive_text,
+                citations=extractive_citations,
                 has_sufficient_evidence=True,
                 provider=self._llm.name,
                 used_fallback_mode=True,
@@ -435,17 +462,45 @@ class RAGService:
         )
 
     @staticmethod
+    def _extractive_answer(
+        hits: Sequence[SearchResult], question: str = "", labels: dict[str, str] | None = None
+    ) -> tuple[str, list[SearchResult]]:
+        """Assemble an extractive answer from the best passages within a total length budget.
+
+        Passages are taken in ranking order, not only the first few. A passage whose snippet shares no
+        question term is skipped, so the answer does not quote unrelated text. Returns the answer text
+        and the passages it actually quotes, so the citations match the answer.
+        """
+        terms = ev.content_terms(question)
+        header = "Based on the retrieved passages from the uploaded papers:"
+        lines = [header]
+        quoted: list[SearchResult] = []
+        size = len(header)
+        for hit in hits:
+            snippet = ev.best_sentences(hit.text, terms) if terms else _excerpt(hit.text, max_len=220)
+            if terms and not set(terms) & set(ev.tokens(snippet)):
+                continue
+            label = (labels or {}).get(hit.document_id, hit.title or hit.filename)
+            pages = _format_page_label(hit.page_start, hit.page_end)
+            line = f"- {snippet} [{label}, {pages}]"
+            if quoted and size + 1 + len(line) > _EXTRACTIVE_BUDGET_CHARS:
+                break
+            lines.append(line)
+            quoted.append(hit)
+            size += 1 + len(line)
+        if not quoted and hits:  # no snippet shared a term: show the top passage rather than nothing
+            hit = hits[0]
+            label = (labels or {}).get(hit.document_id, hit.title or hit.filename)
+            snippet = ev.best_sentences(hit.text, terms) if terms else _excerpt(hit.text, max_len=220)
+            lines.append(f"- {snippet} [{label}, {_format_page_label(hit.page_start, hit.page_end)}]")
+            quoted.append(hit)
+        return "\n".join(lines), quoted
+
+    @staticmethod
     def _synthesize_extractive_qa(
         hits: Sequence[SearchResult], question: str = "", labels: dict[str, str] | None = None
     ) -> str:
-        terms = ev.content_terms(question)
-        lines = ["Based on the retrieved passages from the uploaded papers:"]
-        for hit in hits[:3]:
-            label = (labels or {}).get(hit.document_id, hit.title or hit.filename)
-            pages = _format_page_label(hit.page_start, hit.page_end)
-            snippet = ev.best_sentences(hit.text, terms) if terms else _excerpt(hit.text, max_len=220)
-            lines.append(f"- {snippet} [{label}, {pages}]")
-        return "\n".join(lines)
+        return RAGService._extractive_answer(hits, question, labels)[0]
 
     def summarize_paper(self, document_id: str) -> StructuredSummary:
         """Generate a structured summary with per-field citations and honest missing markers."""

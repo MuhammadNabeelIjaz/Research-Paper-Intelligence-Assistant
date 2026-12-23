@@ -28,6 +28,7 @@ STOPWORDS = frozenset(
     above below should shall may might must off per via vs versus""".split()
 )
 # Generic research vocabulary: matches almost every paper, so it carries no evidence of topical overlap.
+# The last line holds question-framing verbs (e.g. "where must the answer sit"), which are not topical.
 GENERIC_TERMS = frozenset(
     """paper papers study studies work works approach method methods model models result results show shows shown
     propose proposed present presents described describe authors author research achieve achieves achieved report
@@ -37,16 +38,36 @@ GENERIC_TERMS = frozenset(
     cite cites cited reference references build builds built wrote write written title titled document documents
     year years publish published prove proves behind note notes report reports give state states mention mentions
     differ differs difference describe describes name named first second third last largest highest lowest best
-    whether instruction instructions""".split()
+    whether instruction instructions
+    sit acknowledge imply newer suggest explain discuss assess indicate identify say tell""".split()
 )
 
 
 def stem(token: str) -> str:
+    """A light suffix stripper applied identically to question and paper text.
+
+    ``-ies``/``-ied`` become ``-y`` (``studied`` meets ``study``). Words ending in ``ss``, ``us`` or ``is`` keep their ending, so ``assess`` and ``assesses`` share one
+    stem (the old rule turned ``assess`` into ``asses``). A trailing ``e`` is dropped so that ``propose``,
+    ``proposed`` and ``proposes`` meet at one stem.
+    """
     t = token.lower()
-    for suf in ("ing", "ed", "es", "s"):
-        if len(t) > len(suf) + 3 and t.endswith(suf):
-            return t[: -len(suf)]
-    return t
+    if len(t) > 6 and t.endswith("ing"):
+        base = t[:-3]
+    elif len(t) > 4 and t.endswith(("ies", "ied")):
+        base = t[:-3] + "y"  # studies, studied -> study; implies -> imply
+    elif len(t) > 5 and t.endswith("ed"):
+        base = t[:-2]
+    elif t.endswith(("ss", "us", "is")):
+        base = t
+    elif len(t) > 4 and t.endswith("es") and t[-3] in "sxz":
+        base = t[:-2]
+    elif len(t) > 3 and t.endswith("s"):
+        base = t[:-1]
+    else:
+        base = t
+    if len(base) > 4 and base.endswith("e"):
+        base = base[:-1]
+    return base
 
 
 GENERIC_STEMS = frozenset(stem(t) for t in GENERIC_TERMS)
@@ -168,18 +189,45 @@ def looks_like_refusal(answer: str) -> bool:
     )
 
 
+def _focus_window(sentence: str, terms: Sequence[str], max_chars: int) -> str:
+    """A window of one over-long sentence centred on the first matched term, marked with ellipses."""
+    lower = sentence.lower()
+    hits = [lower.find(t) for t in terms if t and t in lower]
+    pos = min(hits) if hits else 0
+    width = max(1, max_chars - 6)  # room for the two ellipses
+    start = max(0, min(pos - width // 3, len(sentence) - width))
+    end = min(len(sentence), start + width)
+    body = sentence[start:end].strip()
+    return ("..." if start > 0 else "") + body + ("..." if end < len(sentence) else "")
+
+
 def best_sentences(text: str, terms: Sequence[str], *, max_sentences: int = 3, max_chars: int = 400) -> str:
-    """Pick the sentences of ``text`` that best overlap the question terms (extractive Q&A)."""
-    sentences = [s.strip() for s in _SENT_SPLIT_RE.split(" ".join(text.split("\n\n"))) if s and s.strip()]
+    """Pick the sentences of ``text`` that best overlap the question terms (extractive Q&A).
+
+    Sentences are added in score order while they fit the ``max_chars`` budget, and the chosen ones are
+    returned in document order. A selected sentence is never cut off at the end; only a single sentence
+    longer than the whole budget is reduced to a window around the matched term.
+    """
+    sentences = [" ".join(s.split()) for s in _SENT_SPLIT_RE.split(" ".join(text.split("\n\n"))) if s and s.strip()]
     if not sentences:
         return " ".join(text.split())[:max_chars]
     termset = set(terms)
-    scored = [(len(termset & set(tokens(s))), -i, s) for i, s in enumerate(sentences) if len(s) >= 25]
-    scored = [x for x in scored if x[0] > 0] or [(0, -i, s) for i, s in enumerate(sentences[:2])]
-    top = sorted(scored, key=lambda x: (x[0], x[1]), reverse=True)[:max_sentences]
-    ordered = [s for _, _, s in sorted(top, key=lambda x: -x[1])]
-    out = " ".join(" ".join(s.split()) for s in ordered)
-    return out if len(out) <= max_chars else out[: max_chars - 3].rstrip() + "..."
+    scored = [(len(termset & set(tokens(s))), i, s) for i, s in enumerate(sentences) if len(s) >= 25]
+    scored = [x for x in scored if x[0] > 0] or [(0, i, s) for i, s in enumerate(sentences[:2])]
+    chosen: list[tuple[int, str]] = []
+    used = 0
+    for _, i, s in sorted(scored, key=lambda x: (-x[0], x[1])):
+        if len(chosen) >= max_sentences:
+            break
+        extra = len(s) + (1 if chosen else 0)
+        if used + extra <= max_chars:
+            chosen.append((i, s))
+            used += extra
+        elif not chosen:
+            return _focus_window(s, terms, max_chars)
+    if not chosen:
+        return _focus_window(sentences[0], terms, max_chars)
+    return " ".join(s for _, s in sorted(chosen))
 
 
 # D9-05: "reference [4]" is looked up by number; digits are never search terms.

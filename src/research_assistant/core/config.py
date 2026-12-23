@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -31,14 +31,14 @@ class Settings:
     embedding_model: str = "all-MiniLM-L6-v2"
     llm_provider: str = "auto"
     llm_model: str | None = None
-    llm_api_key: str | None = None
+    llm_api_key: str | None = field(default=None, repr=False)  # never shown in repr/logs
     llm_base_url: str | None = None
     api_host: str = "127.0.0.1"
     api_port: int = 8000
     grounding_verifier: str = "off"  # "llm" adds a second model call that checks claims (D9-01)
     verifier_llm_provider: str | None = None  # unset: same provider, key, model and URL as the main model
     verifier_llm_model: str | None = None
-    verifier_llm_api_key: str | None = None
+    verifier_llm_api_key: str | None = field(default=None, repr=False)
     verifier_llm_base_url: str | None = None
 
     @property
