@@ -225,12 +225,15 @@ def _find_gutter(narrow_blocks: list, page_width: float) -> float | None:
     or fewer than two column starts exist (single-column pages), no gutter is returned.
     """
     margin = 8.0
+    # Paragraph indents (e.g. a first-line or abstract indent) put one column's starts a few points apart,
+    # so starts within this wider tolerance belong to the same column.
+    indent_tolerance = 20.0
     if len(narrow_blocks) < 6 or page_width <= 0:
         return None
     by_left = sorted(narrow_blocks, key=lambda b: float(b[0]))
     clusters: list[list] = []
     for b in by_left:
-        if clusters and float(b[0]) - float(clusters[-1][-1][0]) <= margin:
+        if clusters and float(b[0]) - float(clusters[-1][-1][0]) <= indent_tolerance:
             clusters[-1].append(b)
         else:
             clusters.append([b])
@@ -240,7 +243,9 @@ def _find_gutter(narrow_blocks: list, page_width: float) -> float | None:
     left, right = columns[0], columns[1]
     left_edge = max(float(b[2]) for b in left)
     right_edge = min(float(b[0]) for b in right)
-    if right_edge - left_edge < 2 * margin:
+    # A real column gutter can be narrow (RAG survey p.1 has about 12pt), so only a gap that is
+    # narrower than the band margin is rejected here.
+    if right_edge - left_edge < margin:
         return None
     return (left_edge + right_edge) / 2
 
@@ -272,7 +277,9 @@ def _cluster_columns_by_xgap(blocks: list, page_width: float) -> tuple[list[list
     # Such blocks are set aside for band detection; they are still placed as spanning blocks below.
     gutter = _find_gutter(narrow_blocks, page_width)
     if gutter is not None:
-        narrow_blocks = [b for b in narrow_blocks if not (float(b[0]) < gutter + 8.0 and float(b[2]) > gutter - 8.0)]
+        # Only blocks that really straddle the gutter are set aside. A column's own line that ends just short
+        # of the gutter (RAG survey, Lost in the Middle) must stay.
+        narrow_blocks = [b for b in narrow_blocks if not (float(b[0]) < gutter - 8.0 and float(b[2]) > gutter + 8.0)]
         if len(narrow_blocks) < 4:
             return None
 
@@ -330,6 +337,15 @@ def _is_predominantly_rtl(sample_text: str) -> bool:
     return rtl > 0 and rtl >= ltr
 
 
+def _is_side_margin_stamp(block, page_width: float) -> bool:
+    """True for a narrow, tall block hugging the left or right page edge (a rotated margin stamp)."""
+    x0, y0, x1, y1 = (float(v) for v in block[:4])
+    width = x1 - x0
+    height = y1 - y0
+    at_edge = x1 <= page_width * 0.07 or x0 >= page_width * 0.93
+    return at_edge and width <= page_width * 0.07 and height >= 3 * width
+
+
 def _extract_page_text_in_reading_order(page: pymupdf.Page) -> str:
     """Extract page text in reading order for 2+ column layouts, falling back to sort=True.
 
@@ -364,6 +380,11 @@ def _extract_page_text_in_reading_order(page: pymupdf.Page) -> str:
             and (float(b[3]) <= height * _MARGIN_BAND or float(b[1]) >= height * (1 - _MARGIN_BAND))
         ]
         blocks = [b for b in blocks if b not in numbers]
+        # A rotated side stamp (e.g. an arXiv identifier down the left margin) is neither above nor below
+        # the columns, so it blocked the column check and forced plain sorting (BERT p.1). It is set aside
+        # and appended after the body text instead.
+        stamps = [b for b in blocks if _is_side_margin_stamp(b, page_width)]
+        blocks = [b for b in blocks if b not in stamps]
         if len(blocks) >= 4:
             clustered = _cluster_columns_by_xgap(blocks, page_width)
             if clustered is not None:
@@ -391,6 +412,7 @@ def _extract_page_text_in_reading_order(page: pymupdf.Page) -> str:
                     for col in columns_sorted:
                         ordered.extend(sorted(col, key=lambda b: (float(b[1]), float(b[0]))))
                     ordered.extend(bottom_span)
+                    ordered.extend(sorted(stamps, key=lambda b: (float(b[0]), float(b[1]))))
                     return "\n\n".join(str(b[4]).strip() for b in ordered)
 
     return page.get_text("text", sort=True) or plain_text
