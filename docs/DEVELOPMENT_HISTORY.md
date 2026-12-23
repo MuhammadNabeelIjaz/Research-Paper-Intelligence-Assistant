@@ -34,7 +34,7 @@ Feature and fix branch names are **not preserved** in this repository. The 14 me
 
 The milestone labels C1 to C28 are planning labels. Commit subjects do not contain them. The table gives
 the commit each milestone has in the clean repository, and the commit it had in the pre-cleanup repository
-(archived in `ARCHIVE_pre_cleanup/`). The pre-cleanup hashes no longer exist in this repository.
+(archived in `ARCHIVE_pre_cleanup/`, which is not part of this repository). The pre-cleanup hashes no longer exist in this repository.
 
 | Milestone | Commit in clean repository | Commit in pre-cleanup repository (archived) | Subject |
 |---|---|---|---|

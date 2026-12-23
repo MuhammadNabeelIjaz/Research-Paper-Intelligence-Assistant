@@ -13,8 +13,7 @@ the project root with no extra flags. Install the `dev` extra first if you have 
 pip install -e ".[dev]"
 ```
 
-This document describes the test suite **as found in the source**; it was compiled by reading the test
-files, not by executing them. Run `pytest` yourself for current pass/fail results.
+The inventory below was compiled by reading the test files. The latest run is recorded at the end.
 
 ## Inventory
 
@@ -59,11 +58,8 @@ collection run on 23 December 2026 gave 372 test cases.
 
 Many test modules and source comments reference identifiers like `D9-01`, `D12-05`, or `Stage 14 Batch 2`
 (for example, in `test_authentication.py`'s module docstring: *"Stage 14 D10-03 regression tests"*). These
-read as references to an internal defect/decision tracking log and development-stage plan. **That log was
-not found in the uploaded project archive.** If it exists elsewhere (e.g. in the separate complete
-archive mentioned in the brief's project context), cross-referencing it would make these test names and
-code comments considerably easier to interpret; absent that, this guide describes what each file verifies
-by reading its contents directly.
+read as references to an internal defect/decision tracking log and development-stage plan. **That log is
+not included in this repository**, so this guide describes what each file verifies from its contents.
 
 ## What the brief's testing requirements map to
 
@@ -74,12 +70,12 @@ by reading its contents directly.
 | Unanswerable question, no guessing | `test_evidence_grounding.py`, `test_llm_grounding_and_verification.py` |
 | Conflicting findings, cited disagreement | `test_paper_comparison_and_synthesis.py` |
 | Metadata gaps stay unknown, not invented | `test_document_evidence_and_metadata.py` |
-| Retrieval check (10–20 manually judged questions) | **Not covered by the automated suite** — this is a manual evaluation exercise; see `docs/EVALUATION.md` |
-| Citation check (manual sample verification) | **Not covered by the automated suite** — manual exercise; see `docs/EVALUATION.md` |
+| Retrieval check (10–20 manually judged questions) | **Not covered by the automated suite** — this is a manual evaluation exercise; see `docs/evaluation/README.md` |
+| Citation check (manual sample verification) | **Not covered by the automated suite** — manual exercise; see `docs/evaluation/README.md` |
 
 The last two rows are inherently manual exercises (the brief asks for human judgment on retrieved-passage
-relevance and citation accuracy), so an automated test cannot fully stand in for them. `docs/EVALUATION.md`
-provides a starter question set and a place to record those manual judgments.
+relevance and citation accuracy), so an automated test cannot fully stand in for them. Round 1 is recorded
+in `docs/evaluation/`; `docs/EVALUATION.md` holds a further unrun question set.
 
 ## Last recorded run
 

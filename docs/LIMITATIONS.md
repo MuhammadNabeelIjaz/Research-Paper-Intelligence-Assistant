@@ -1,8 +1,18 @@
 # Known Limitations
 
 This list is evidence-based: every item below is tied to a specific place in the code or to a gap
-confirmed by searching the uploaded project archive. Items that could not be verified are marked
-explicitly.
+found in evaluation round 1. Items that could not be verified are marked explicitly.
+
+## Accuracy (measured in [evaluation round 1](evaluation/README.md))
+
+- No answer was fully correct (0 of 13, library-wide or scoped) in extractive mode. Retrieval precision@5
+  was 0.25.
+- The extractive answer quotes only the first three passages, and snippets are cut at 400 characters, which
+  can drop the value asked for.
+- Text on some two-column pages is interleaved (confirmed on BERT and RAG Survey page 1).
+- Ordinary question verbs and inconsistent stemming cause some answerable questions to be refused.
+
+Causes and proposed fixes are in the [Accuracy Improvement roadmap](RPIA_IMPROVEMENT_ROADMAP.md).
 
 ## Retrieval
 
@@ -36,6 +46,11 @@ explicitly.
   paraphrased or synthesized, which is a deliberate grounding guarantee but a different user experience
   than a fully generative answer.
 
+- **Default Gemini models are retired.** The code defaults to `gemini-2.0-flash` (shut down by Google on
+  1 June 2026) and `text-embedding-004` (shut down on 14 January 2026). Set `LLM_MODEL` and `EMBEDDING_MODEL`
+  to current models. No Gemini call was tested.
+- The Hugging Face endpoint hard-coded in `rag/llm.py` was not tested and may no longer be current.
+
 ## Concurrency and scale
 
 - PyMuPDF extraction is serialized behind a single process-wide lock (`upload_lock` in `api/app.py`)
@@ -45,20 +60,11 @@ explicitly.
 - There is no multi-user account system; `API_TOKEN`/`UI_PASSWORD` gate the whole deployment, not
   individual users (see [`docs/SECURITY.md`](SECURITY.md)).
 
-## Documentation and process (not implementation) gaps
+## Not verified or not available
 
-These were checked for directly in the uploaded archive and were not found:
-
-- A 10–20 question manual evaluation set with retrieval/citation correctness notes (brief, Section 8/9).
-  A starter set has been added at [`docs/EVALUATION.md`](EVALUATION.md); it has not yet been executed
-  against a running deployment.
-- A final project report covering architecture, provider choices, chunking rationale, limitations, and
-  future work (brief, Section 9). This documentation set (`docs/ARCHITECTURE.md`,
-  `docs/PROJECT_BRIEF_MAPPING.md`, this file) covers most of that ground but is not a substitute for a
-  dedicated, dated final report if one is required for submission.
-- A screen-recorded demo or live walkthrough (brief, Section 9).
-- Evidence of the project being tracked in a Git repository (no `.git/` directory was present in the
-  uploaded archive).
+- Windows, Python 3.11, live LLM providers, Gemini embeddings and a manual browser session were not tested.
+- The 16 questions in [`EVALUATION.md`](EVALUATION.md) have not been run.
+- No screen-recorded demo is included.
 
 ## Explicitly out of scope (by design, per the brief)
 

@@ -203,3 +203,15 @@ Hash columns are the first seven characters. Full hashes are available with `git
    separate, labelled archive branch.
 4. Record the restoration in a new commit and a new document. Do not change dates, and do not move any tag
    that has already been published.
+
+## Addendum (23 December 2026, final packaging of v0.1.0)
+
+This addendum adds observations; it does not change the record above.
+
+- `ARCHIVE_pre_cleanup/` was **not** among the files supplied for final packaging. The statements above that it
+  is preserved in the project package could not be checked, and it is not in the final package.
+- A read-only `git ls-remote` showed the public repository's `main` at `80482da`, the initial commit.
+- Evaluation results, screenshots and the Accuracy Improvement roadmap were added after `v0.1.0` in new commits
+  with real dates. A separate line of two commits that had recorded them earlier (`69a1aa7`, `c04d4b6`, per the
+  handover notes) was not supplied; those commits are not in this repository.
+- `v0.1.0` was not moved.

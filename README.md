@@ -4,10 +4,13 @@ A research assistant for exploring a personal library of academic papers: upload
 with natural-language queries, ask grounded questions with page-level citations, generate structured
 summaries, and compare findings across multiple papers.
 
-This project was built to the brief in
-[`docs/AI_ML_Intern_Project_3_Research_Paper_Assistant.pdf`](docs/AI_ML_Intern_Project_3_Research_Paper_Assistant.pdf)
-(AI/ML Internship Project 3). See [`docs/PROJECT_BRIEF_MAPPING.md`](docs/PROJECT_BRIEF_MAPPING.md) for a
+This project was built to an internship brief (AI/ML Internship Project 3). The brief's PDF is not included
+in this repository. See [`docs/PROJECT_BRIEF_MAPPING.md`](docs/PROJECT_BRIEF_MAPPING.md) for a
 requirement-by-requirement account of what is implemented.
+
+> **Current status.** Version 0.1.0 is implemented and has had one round of evaluation. Retrieval and answer
+> quality are weak (0 of 13 answerable questions fully correct without an LLM). See
+> [Evaluation](#evaluation-and-accuracy). The planned follow-on work is **RPIA – Accuracy Improvement**.
 
 ## Table of Contents
 
@@ -22,6 +25,7 @@ requirement-by-requirement account of what is implemented.
 - [REST API Reference](#rest-api-reference)
 - [RAG Pipeline and Grounding Rules](#rag-pipeline-and-grounding-rules)
 - [Testing](#testing)
+- [Evaluation and Accuracy](#evaluation-and-accuracy)
 - [Sample Papers](#sample-papers)
 - [Known Limitations](#known-limitations)
 - [Security and Privacy](#security-and-privacy)
@@ -127,7 +131,6 @@ Research-Paper-Intelligence-Assistant/
 ├── .streamlit/
 │   └── config.toml            # loopback-only server address; usage stats disabled
 ├── docs/
-│   ├── AI_ML_Intern_Project_3_Research_Paper_Assistant.pdf   # official brief
 │   ├── PROJECT_BRIEF_MAPPING.md
 │   ├── ARCHITECTURE.md
 │   ├── CONFIGURATION.md
@@ -136,10 +139,13 @@ Research-Paper-Intelligence-Assistant/
 │   ├── SECURITY.md
 │   ├── TROUBLESHOOTING.md
 │   ├── LIMITATIONS.md
-│   └── sample_papers/
-│       ├── SOURCES.md
-│       ├── attention_is_all_you_need_1706.03762.pdf
-│       └── rag_lewis_et_al_2005.11401.pdf
+│   ├── DEVELOPMENT_HISTORY.md
+│   ├── PROVENANCE.md
+│   ├── GIT_WORKFLOW_AND_COMMIT_CONVENTIONS.md
+│   ├── RPIA_IMPROVEMENT_ROADMAP.md  # Accuracy Improvement plan
+│   ├── evaluation/             # round 1 results, reports and graphs
+│   ├── evidence/screenshots/
+│   └── RPIA_REAL_RESEARCH_PAPERS/   # dataset catalogue and sources (PDFs not included)
 ├── src/
 │   └── research_assistant/
 │       ├── main.py             # standalone entry point (settings/db/logging bootstrap check)
@@ -178,11 +184,12 @@ python -m venv .venv
 # macOS / Linux
 source .venv/bin/activate
 
-# 3. Install dependencies
-pip install -r requirements.txt
-# or, for an editable install with the project's console script:
+# 3. Install the project and its dependencies (add [dev] to run the tests)
 pip install -e ".[dev]"
 ```
+
+`pip install -r requirements.txt` on its own installs the dependencies but not the `research_assistant`
+package, so the application will not start without the editable install above.
 
 The first run of the default (`local`) embedding provider downloads a small ONNX MiniLM model via
 ChromaDB's embedding-function helper; this requires one-time internet access.
@@ -230,8 +237,7 @@ the environment (via `python-dotenv`) and have documented defaults, so the appli
 | `QUARANTINE_MAX_MB` | `200` | Maximum total size of quarantined (rejected) uploads |
 | `QUARANTINE_MAX_FILES` | `100` | Maximum number of quarantined files kept at once |
 
-Two variables are read directly by individual modules rather than through the central settings object;
-they are listed here for completeness because they are not in `.env.example`:
+One further variable is not in `.env.example`:
 
 | Variable | Default | Where it is read | Purpose |
 |---|---|---|---|
@@ -349,24 +355,39 @@ semantic and lexical search, RAG grounding and verification, API authentication 
 database operations, and paper comparison. See [`docs/TESTING.md`](docs/TESTING.md) for the full file list
 and what each area covers.
 
-This documentation pass did not execute the suite; it reports the test files and function counts as found
-in the source, not pass/fail results. Run `pytest` yourself to get current results in your environment.
+Last recorded run (23 December 2026, Python 3.12.3, Linux): **371 passed, 1 failed**. The failing test needs
+the MiniLM model, which could not be downloaded in that environment.
+
+## Evaluation and Accuracy
+
+Round 1 used 10 real papers, 15 questions, local MiniLM embeddings and the keyless extractive mode. No LLM
+provider was evaluated. Scores are one AI reviewer's judgement.
+
+| Measure | Result |
+|---|---|
+| Right paper ranked first | 11/13 |
+| Retrieval precision@5 | 0.25 |
+| Fully correct answers (library / scoped) | 0/13 / 0/13 |
+| Summary / comparison scores | 55/120 / 22/48 |
+
+Details are in [`docs/evaluation/`](docs/evaluation/README.md). Planned work is in the
+[Accuracy Improvement roadmap](docs/RPIA_IMPROVEMENT_ROADMAP.md).
 
 ## Sample Papers
 
-Two public papers are included under `docs/sample_papers/` for demonstration and testing, with their
-source and license noted in [`docs/sample_papers/SOURCES.md`](docs/sample_papers/SOURCES.md):
-
-- *Attention Is All You Need* (Vaswani et al., 2017) — [arXiv:1706.03762](https://arxiv.org/abs/1706.03762)
-- *Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks* (Lewis et al., 2020) —
-  [arXiv:2005.11401](https://arxiv.org/abs/2005.11401)
-
-Both are distributed under arXiv's perpetual, non-exclusive license to distribute.
+No research PDFs are included in this repository. Sources for two sample papers are listed in
+[`SOURCES.md`](docs/RPIA_REAL_RESEARCH_PAPERS/sample_papers/SOURCES.md), and the 10-paper evaluation set in
+[`PAPER_CATALOG.csv`](docs/RPIA_REAL_RESEARCH_PAPERS/PAPER_CATALOG.csv). Download them yourself and check each
+paper's licence before redistributing it.
 
 ## Known Limitations
 
 See [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md) for the full, evidence-based list. In summary:
 
+- Answer and retrieval accuracy are weak; see [Evaluation and Accuracy](#evaluation-and-accuracy).
+- Text on some two-column pages is interleaved.
+- The default Gemini model names in the code have been shut down by Google; set `LLM_MODEL` /
+  `EMBEDDING_MODEL` explicitly if you use Gemini.
 - Vector search uses exact ranking only up to 10,000 candidate chunks per query; larger libraries fall
   back to approximate HNSW search, which is not guaranteed to find the single best match.
 - OCR for scanned (image-only) PDFs is out of scope, matching the brief; such pages will not yield
@@ -401,7 +422,6 @@ UI, token mismatches, embedding model download failures, indexing failures, and 
 
 | Document | Contents |
 |---|---|
-| [`docs/AI_ML_Intern_Project_3_Research_Paper_Assistant.pdf`](docs/AI_ML_Intern_Project_3_Research_Paper_Assistant.pdf) | Official internship project brief |
 | [`docs/PROJECT_BRIEF_MAPPING.md`](docs/PROJECT_BRIEF_MAPPING.md) | Brief requirement → implementation status traceability |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Detailed architecture, data flow, and module responsibilities |
 | [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md) | Full environment variable reference and provider selection logic |
@@ -410,7 +430,9 @@ UI, token mismatches, embedding model download failures, indexing failures, and 
 | [`docs/SECURITY.md`](docs/SECURITY.md) | Authentication, network exposure, secret handling, prompt-injection defenses |
 | [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) | Common problems and how to resolve them |
 | [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md) | Known limitations, verified against the code |
-| [`docs/sample_papers/SOURCES.md`](docs/sample_papers/SOURCES.md) | Source and license of the bundled sample PDFs |
+| [`docs/evaluation/README.md`](docs/evaluation/README.md) | Round 1 results, reports and graphs |
+| [`docs/RPIA_IMPROVEMENT_ROADMAP.md`](docs/RPIA_IMPROVEMENT_ROADMAP.md) | RPIA – Accuracy Improvement roadmap |
+| [`docs/RPIA_REAL_RESEARCH_PAPERS/sample_papers/SOURCES.md`](docs/RPIA_REAL_RESEARCH_PAPERS/sample_papers/SOURCES.md) | Sources and licences of the sample papers |
 | [`docs/DEVELOPMENT_HISTORY.md`](docs/DEVELOPMENT_HISTORY.md) | What the Git history is, and which commits are genuine or reconstructed |
 | [`docs/PROVENANCE.md`](docs/PROVENANCE.md) | Evidence, timeline and limitations of the reconstruction and the history rewrite |
 | [`docs/GIT_WORKFLOW_AND_COMMIT_CONVENTIONS.md`](docs/GIT_WORKFLOW_AND_COMMIT_CONVENTIONS.md) | Commit, branch, tag and date conventions |

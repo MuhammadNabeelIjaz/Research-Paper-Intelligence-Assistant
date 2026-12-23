@@ -82,6 +82,9 @@ valid for the selected `LLM_PROVIDER`, that you have not exceeded that provider'
 (see [`docs/LIMITATIONS.md`](LIMITATIONS.md)), and that `LLM_BASE_URL`/`LLM_MODEL` (if overridden) are
 correct for that provider.
 
+With Gemini, also check that the model still exists: the code's default, `gemini-2.0-flash`, was shut down on
+1 June 2026. Set `LLM_MODEL` to a current model.
+
 ## The database reports `503 The database is unavailable (locked or damaged)`
 
 SQLite databases can report "locked" if another process has an open write transaction, or "damaged" if the

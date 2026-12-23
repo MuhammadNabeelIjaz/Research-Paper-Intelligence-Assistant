@@ -1,9 +1,8 @@
 # Project Brief Requirement Mapping
 
 This document maps every functional requirement in
-[`AI_ML_Intern_Project_3_Research_Paper_Assistant.pdf`](AI_ML_Intern_Project_3_Research_Paper_Assistant.pdf)
-to its implementation in the codebase. Status is based on reading the source directly; nothing here is
-assumed.
+the internship brief (AI/ML Internship Project 3; the PDF is not included in this repository) to its
+implementation in the codebase. Status is based on the source, the test run and evaluation round 1.
 
 Status legend: **Implemented** (verified in code), **Partially implemented** (present but with a caveat),
 **Unverified** (present in code but behavior not executed/confirmed during this review), **Not
@@ -95,38 +94,34 @@ implemented**.
 | 3 — Grounded Q&A | Implemented |
 | 4 — Structured summaries | Implemented |
 | 5 — Paper comparison | Implemented |
-| 6 — Quality and usability | Partially verifiable — extensive error handling exists in code (see `docs/TROUBLESHOOTING.md`, `docs/LIMITATIONS.md`); edge-case *test coverage* exists (see `docs/TESTING.md`) but this review did not execute the suite |
-| 7 — Final demo and report | **Not present in the uploaded archive** — no final report, architecture write-up, or demo recording was found alongside the source code reviewed here |
+| 6 — Quality and usability | Implemented; 371 of 372 tests passed on 23 December 2026 (the other needs a model download). Accuracy is weak |
+| 7 — Final demo and report | Report: [`evaluation/FINAL_REPORT.md`](evaluation/FINAL_REPORT.md). No demo recording |
 
 ## 8. Testing and Evaluation
 
 | Requirement | Status | Evidence |
 |---|---|---|
-| Single-paper question check | Covered by test design | `tests/test_rag_service.py`, `tests/test_evidence_grounding.py` — not executed in this review |
-| Cross-paper question check | Covered by test design | `tests/test_paper_comparison_and_synthesis.py` |
-| Unanswerable question check | Covered by test design | `tests/test_evidence_grounding.py`, `tests/test_llm_grounding_and_verification.py` |
-| Conflicting findings check | Covered by test design | `tests/test_paper_comparison_and_synthesis.py` |
-| Metadata gaps check | Covered by test design | `tests/test_document_evidence_and_metadata.py` |
-| Retrieval check (10–20 questions, manually judged) | **Not found** | No such question set or notes exist in the uploaded archive |
-| Citation check (manual sample verification) | **Not found** | No such notes exist in the uploaded archive |
-
-A starter 10–20 question evaluation set has been added at [`docs/EVALUATION.md`](EVALUATION.md) to close
-this gap going forward; it has not yet been run against a live deployment as part of this documentation
-pass.
+| Single-paper question check | Automated tests and round 1 | `tests/test_rag_service.py`, [`evaluation/`](evaluation/README.md) |
+| Cross-paper question check | Run; **not met** for Q11, which cites only one of the two papers | `tests/test_paper_comparison_and_synthesis.py`, round 1 |
+| Unanswerable question check | Refused 4 of 4 runs (two questions) | `tests/test_evidence_grounding.py`, round 1 |
+| Conflicting findings check | Covered by automated tests; not assessed without an LLM in round 1 | `tests/test_paper_comparison_and_synthesis.py` |
+| Metadata gaps check | Covered by automated tests | `tests/test_document_evidence_and_metadata.py` |
+| Retrieval check (10–20 questions, manually judged) | Done: 15 questions, one AI reviewer | [`evaluation/02_Retrieval_Evaluation/`](evaluation/02_Retrieval_Evaluation/README.md) |
+| Citation check (manual sample verification) | Done: 22 quotes, 13 correct, 9 garbled | [`evaluation/04_Citation_Evaluation/`](evaluation/04_Citation_Evaluation/README.md) |
 
 ## 9. Deliverables
 
 | Deliverable | Status |
 |---|---|
-| Source code in a Git repository | Unverified from this archive — the uploaded project is a file tree, not a live Git repository (no `.git/` directory present); whether it is committed to Git elsewhere is outside this review's visibility |
-| README with installation, environment variables, run instructions | Implemented by this documentation pass (this file and the root `README.md`) |
+| Source code in a Git repository | Implemented (see [`DEVELOPMENT_HISTORY.md`](DEVELOPMENT_HISTORY.md)) |
+| README with installation, environment variables, run instructions | Implemented |
 | Dependency file and sample environment file without real secrets | Implemented — `requirements.txt`, `.env.example` |
-| Sample public research PDFs with source/license info | Implemented — `docs/sample_papers/` |
-| Working PDF ingestion, semantic search, cited RAG Q&A, structured summaries | Implemented |
+| Sample public research PDFs with source/license info | Sources listed; PDFs not included in the repository |
+| Working PDF ingestion, semantic search, cited RAG Q&A, structured summaries | Implemented; accuracy limits in [`LIMITATIONS.md`](LIMITATIONS.md) |
 | Cross-paper comparison for at least two papers | Implemented |
-| 10–20 question test set with retrieval/citation notes | **Not found** in the archive; starter set added in `docs/EVALUATION.md` (not yet executed) |
-| Final report (architecture, providers, chunking, limitations, future work) | **Not found** in the archive. `docs/ARCHITECTURE.md`, `docs/LIMITATIONS.md`, and this mapping document now cover most of that ground, but a dedicated final report was not present to preserve or update |
-| Screen-recorded demo or live walkthrough | **Not found** in the archive |
+| 10–20 question test set with retrieval/citation notes | Done — [`evaluation/`](evaluation/README.md) |
+| Final report (architecture, providers, chunking, limitations, future work) | [`evaluation/FINAL_REPORT.md`](evaluation/FINAL_REPORT.md) |
+| Screen-recorded demo or live walkthrough | Not included |
 
 ## 11. Out of Scope (per brief) — confirmed absent, as expected
 

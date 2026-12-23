@@ -1,15 +1,14 @@
 # Evaluation Methodology and Question Set
 
 The project brief (Section 8) asks for 10–20 questions, manually judged for retrieval relevance and
-citation correctness, plus notes on the results. **No such question set or notes were found in the
-uploaded project archive.** This document provides a starter set built against the two sample papers that
-ship with the project (`docs/sample_papers/`), so the retrieval and citation checks the brief asks for can
-actually be run.
+citation correctness, plus notes on the results.
 
-This file defines the methodology and the questions. **It does not contain results** — the questions have
-not been run against a live deployment as part of this documentation pass, consistent with not claiming
-tests were executed when they were not. Run the questions below against your own running instance and
-record the outcomes in the result table at the end.
+**Evaluation that has been run:** round 1, on 15 questions and 10 papers, is in
+[`evaluation/`](evaluation/README.md).
+
+**This file** holds a second, **unrun** set of 16 questions on two other papers. It can serve as a holdout set
+for Accuracy Improvement, so do not tune on it. The two PDFs are not included; see
+[`SOURCES.md`](RPIA_REAL_RESEARCH_PAPERS/sample_papers/SOURCES.md).
 
 ## Methodology
 
@@ -93,6 +92,6 @@ For each question:
 ## Adding more papers
 
 To extend this evaluation beyond the two bundled sample papers, upload additional public papers (with
-their own source/license recorded in `docs/sample_papers/SOURCES.md` if you keep them in this repository),
+their own source/license recorded in `docs/RPIA_REAL_RESEARCH_PAPERS/sample_papers/SOURCES.md` if you keep them in this repository),
 then add rows here following the same pattern: a few single-paper questions per new paper, at least one
 cross-paper question connecting it to existing papers, and one deliberately unanswerable question.

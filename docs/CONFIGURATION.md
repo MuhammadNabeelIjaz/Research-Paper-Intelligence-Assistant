@@ -76,6 +76,9 @@ Source: `rag/llm.py`.
 Free-tier availability and rate limits for all four providers are controlled by the respective companies
 and can change at any time; verify current limits on each provider's own site before relying on them.
 
+Note (December 2026): Google shut down `gemini-2.0-flash` on 1 June 2026, so set `LLM_MODEL` to a current
+model when using Gemini.
+
 ## Embedding providers and their defaults
 
 Source: `search/embeddings.py`.
@@ -85,6 +88,9 @@ Source: `search/embeddings.py`.
 | `local` | No | ChromaDB's bundled ONNX MiniLM-L6-v2 default embedding function; downloads the model on first use |
 | `gemini` | Yes (`LLM_API_KEY`) | Google's `text-embedding-004` by default; reuses `LLM_API_KEY`, not a separate key variable |
 | `hash` | No | Deterministic n-gram hash projection; no semantic understanding, used for fully offline/deterministic testing — not recommended for real use |
+
+Note (December 2026): Google shut down `text-embedding-004` on 14 January 2026. Set `EMBEDDING_MODEL` to a
+current model; this has not been tested with the project.
 
 Note that the Gemini embedding provider reuses `LLM_API_KEY`, the same variable used for the Gemini LLM
 provider — there is no separate `EMBEDDING_API_KEY`.

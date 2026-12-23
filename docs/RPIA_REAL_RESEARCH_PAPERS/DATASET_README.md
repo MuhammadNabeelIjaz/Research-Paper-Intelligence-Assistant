@@ -2,6 +2,9 @@
 
 10 original PDFs, renamed and sorted by domain. File contents are unchanged. See PAPER_CATALOG.csv for details.
 
+**The PDF files are not included in this repository.** Download them from the URLs in the catalogue and check
+each licence.
+
 ## Notes
 - The PDFs were downloaded and uploaded by the project owner. URLs are the official locations; they were not re-downloaded to compare.
 - Year = first publication or first arXiv posting. Some files are later arXiv versions.

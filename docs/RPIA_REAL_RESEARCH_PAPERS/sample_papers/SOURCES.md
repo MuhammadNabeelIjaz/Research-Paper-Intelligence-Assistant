@@ -1,6 +1,7 @@
 # Sample Public Research Papers
 
-This directory contains publicly accessible academic research papers used for end-to-end testing and evaluation of the **Research Paper Intelligence Assistant**.
+This file lists two publicly accessible papers for trying the **Research Paper Intelligence Assistant**. The PDF
+files are not included in this repository, and these two papers were not part of evaluation round 1.
 
 | Filename | Title | Authors | Source URL | License / Distribution |
 | :--- | :--- | :--- | :--- | :--- |

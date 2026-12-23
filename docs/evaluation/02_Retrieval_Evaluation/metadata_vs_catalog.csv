@@ -1,0 +1,11 @@
+paper,app_title,catalog_title,app_year,catalog_year,app_pages,catalog_pages,warnings
+1,Adam: A Method for Stochastic Optimization,Adam: A Method for Stochastic Optimization,2015,2014,15,15,
+2,Why do tree-based models still outperform deep learning on tabular data?,Why do tree-based models still outperform deep learning on tabular data?,2022,2022,33,33,
+3,BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding,BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding,2018,2018,16,16,
+4,Lost in the Middle:How Language Models Use Long Contexts,Lost in the Middle: How Language Models Use Long Contexts,2023,2023,18,18,
+5,Deep Residual Learning for Image Recognition,Deep Residual Learning for Image Recognition,2015,2015,12,12,
+6,Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks,Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks,2020,2020,19,19,
+7,Retrieval-AugmentedGenerationforLarge LanguageModels:ASurvey,Retrieval-Augmented Generation for Large Language Models: A Survey,2023,2023,21,21,
+8,SWE-BENCH: CANLANGUAGEMODELSRESOLVE REAL-WORLD GITHUB ISSUES?,SWE-bench: Can Language Models Resolve Real-World GitHub Issues?,2024,2023,52,52,
+9,Can machine-learning improve cardiovascular risk prediction using routine clinical data?,Can machine-learning improve cardiovascular risk prediction using routine clinical data?,2017,2017,14,14,
+10,Variable generalization performance of a deep learning model to detect pneumonia in chest radiographs: A cross-sectional study,Variable generalization performance of a deep learning model to detect pneumonia in chest radiographs: A cross-sectional study,2018,2018,17,17,
