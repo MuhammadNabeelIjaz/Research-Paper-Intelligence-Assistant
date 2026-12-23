@@ -1,0 +1,72 @@
+[
+  {
+    "file": "01_Adam_Optimizer.pdf",
+    "success": true,
+    "indexed_chunks": 70,
+    "index_state": "indexed",
+    "error": null
+  },
+  {
+    "file": "02_Trees_vs_Deep_Learning.pdf",
+    "success": true,
+    "indexed_chunks": 125,
+    "index_state": "indexed",
+    "error": null
+  },
+  {
+    "file": "03_BERT.pdf",
+    "success": true,
+    "indexed_chunks": 122,
+    "index_state": "indexed",
+    "error": null
+  },
+  {
+    "file": "04_Lost_in_the_Middle.pdf",
+    "success": true,
+    "indexed_chunks": 124,
+    "index_state": "indexed",
+    "error": null
+  },
+  {
+    "file": "05_Deep_Residual_Learning.pdf",
+    "success": true,
+    "indexed_chunks": 102,
+    "index_state": "indexed",
+    "error": null
+  },
+  {
+    "file": "06_Retrieval_Augmented_Generation.pdf",
+    "success": true,
+    "indexed_chunks": 133,
+    "index_state": "indexed",
+    "error": null
+  },
+  {
+    "file": "07_RAG_Survey.pdf",
+    "success": true,
+    "indexed_chunks": 158,
+    "index_state": "indexed",
+    "error": null
+  },
+  {
+    "file": "08_SWE_bench.pdf",
+    "success": true,
+    "indexed_chunks": 243,
+    "index_state": "indexed",
+    "error": null
+  },
+  {
+    "file": "09_ML_Cardiovascular_Risk.pdf",
+    "success": true,
+    "indexed_chunks": 98,
+    "index_state": "indexed",
+    "error": null
+  },
+  {
+    "file": "10_Pneumonia_Generalization.pdf",
+    "success": true,
+    "indexed_chunks": 133,
+    "index_state": "indexed",
+    "error": null
+  }
+]

@@ -1,0 +1,559 @@
+{
+  "source": "<scratchpad>/run_hash_results.csv",
+  "method": "paper-level, binary relevance; see scripts/evaluate_retrieval.py docstring",
+  "excluded_questions_without_gold": [],
+  "summary": {
+    "library": {
+      "questions": 13,
+      "hit@1": 0.6154,
+      "hit@3": 0.9231,
+      "hit@5": 0.9231,
+      "recall@1": 0.5769,
+      "recall@3": 0.8846,
+      "recall@5": 0.8846,
+      "mrr": 0.7436,
+      "ndcg@5": 0.7745,
+      "all_gold_in_top5_count": 11,
+      "first_gold_rank1_count": 8
+    },
+    "scoped": {
+      "questions": 13,
+      "hit@1": 1.0,
+      "hit@3": 1.0,
+      "hit@5": 1.0,
+      "recall@1": 0.9231,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "mrr": 1.0,
+      "ndcg@5": 1.0,
+      "all_gold_in_top5_count": 13,
+      "first_gold_rank1_count": 13
+    }
+  },
+  "per_question": {
+    "library": [
+      {
+        "question": 1,
+        "gold": [
+          "1"
+        ],
+        "ranked_unique": [
+          "1",
+          "8"
+        ],
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "recall@1": 1.0,
+        "recall@3": 1.0,
+        "recall@5": 1.0,
+        "rr": 1.0,
+        "ndcg@5": 1.0,
+        "csv_first_gold_rank": "1",
+        "csv_all_gold_in_top5": "True"
+      },
+      {
+        "question": 2,
+        "gold": [
+          "3"
+        ],
+        "ranked_unique": [
+          "3",
+          "2",
+          "6"
+        ],
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "recall@1": 1.0,
+        "recall@3": 1.0,
+        "recall@5": 1.0,
+        "rr": 1.0,
+        "ndcg@5": 1.0,
+        "csv_first_gold_rank": "1",
+        "csv_all_gold_in_top5": "True"
+      },
+      {
+        "question": 3,
+        "gold": [
+          "5"
+        ],
+        "ranked_unique": [
+          "2",
+          "1",
+          "5",
+          "8"
+        ],
+        "hit@1": 0.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "recall@1": 0.0,
+        "recall@3": 1.0,
+        "recall@5": 1.0,
+        "rr": 0.3333333333333333,
+        "ndcg@5": 0.5,
+        "csv_first_gold_rank": "4",
+        "csv_all_gold_in_top5": "True"
+      },
+      {
+        "question": 4,
+        "gold": [
+          "10"
+        ],
+        "ranked_unique": [
+          "3",
+          "10"
+        ],
+        "hit@1": 0.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "recall@1": 0.0,
+        "recall@3": 1.0,
+        "recall@5": 1.0,
+        "rr": 0.5,
+        "ndcg@5": 0.6309297535714575,
+        "csv_first_gold_rank": "2",
+        "csv_all_gold_in_top5": "True"
+      },
+      {
+        "question": 5,
+        "gold": [
+          "9"
+        ],
+        "ranked_unique": [
+          "9",
+          "3",
+          "8"
+        ],
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "recall@1": 1.0,
+        "recall@3": 1.0,
+        "recall@5": 1.0,
+        "rr": 1.0,
+        "ndcg@5": 1.0,
+        "csv_first_gold_rank": "1",
+        "csv_all_gold_in_top5": "True"
+      },
+      {
+        "question": 6,
+        "gold": [
+          "8"
+        ],
+        "ranked_unique": [
+          "8"
+        ],
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "recall@1": 1.0,
+        "recall@3": 1.0,
+        "recall@5": 1.0,
+        "rr": 1.0,
+        "ndcg@5": 1.0,
+        "csv_first_gold_rank": "1",
+        "csv_all_gold_in_top5": "True"
+      },
+      {
+        "question": 7,
+        "gold": [
+          "9"
+        ],
+        "ranked_unique": [
+          "9"
+        ],
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "recall@1": 1.0,
+        "recall@3": 1.0,
+        "recall@5": 1.0,
+        "rr": 1.0,
+        "ndcg@5": 1.0,
+        "csv_first_gold_rank": "1",
+        "csv_all_gold_in_top5": "True"
+      },
+      {
+        "question": 8,
+        "gold": [
+          "4"
+        ],
+        "ranked_unique": [
+          "4",
+          "7"
+        ],
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "recall@1": 1.0,
+        "recall@3": 1.0,
+        "recall@5": 1.0,
+        "rr": 1.0,
+        "ndcg@5": 1.0,
+        "csv_first_gold_rank": "1",
+        "csv_all_gold_in_top5": "True"
+      },
+      {
+        "question": 9,
+        "gold": [
+          "10"
+        ],
+        "ranked_unique": [
+          "9",
+          "10",
+          "6",
+          "2"
+        ],
+        "hit@1": 0.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "recall@1": 0.0,
+        "recall@3": 1.0,
+        "recall@5": 1.0,
+        "rr": 0.5,
+        "ndcg@5": 0.6309297535714575,
+        "csv_first_gold_rank": "2",
+        "csv_all_gold_in_top5": "True"
+      },
+      {
+        "question": 10,
+        "gold": [
+          "9"
+        ],
+        "ranked_unique": [
+          "9",
+          "1",
+          "10"
+        ],
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "recall@1": 1.0,
+        "recall@3": 1.0,
+        "recall@5": 1.0,
+        "rr": 1.0,
+        "ndcg@5": 1.0,
+        "csv_first_gold_rank": "1",
+        "csv_all_gold_in_top5": "True"
+      },
+      {
+        "question": 11,
+        "gold": [
+          "6",
+          "7"
+        ],
+        "ranked_unique": [
+          "7",
+          "6"
+        ],
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "recall@1": 0.5,
+        "recall@3": 1.0,
+        "recall@5": 1.0,
+        "rr": 1.0,
+        "ndcg@5": 1.0,
+        "csv_first_gold_rank": "1",
+        "csv_all_gold_in_top5": "True"
+      },
+      {
+        "question": 12,
+        "gold": [
+          "4"
+        ],
+        "ranked_unique": [
+          "6",
+          "7",
+          "10"
+        ],
+        "hit@1": 0.0,
+        "hit@3": 0.0,
+        "hit@5": 0.0,
+        "recall@1": 0.0,
+        "recall@3": 0.0,
+        "recall@5": 0.0,
+        "rr": 0.0,
+        "ndcg@5": 0.0,
+        "csv_first_gold_rank": "none",
+        "csv_all_gold_in_top5": "False"
+      },
+      {
+        "question": 13,
+        "gold": [
+          "2",
+          "9"
+        ],
+        "ranked_unique": [
+          "3",
+          "4",
+          "9"
+        ],
+        "hit@1": 0.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "recall@1": 0.0,
+        "recall@3": 0.5,
+        "recall@5": 0.5,
+        "rr": 0.3333333333333333,
+        "ndcg@5": 0.3065735963827292,
+        "csv_first_gold_rank": "3",
+        "csv_all_gold_in_top5": "False"
+      }
+    ],
+    "scoped": [
+      {
+        "question": 1,
+        "gold": [
+          "1"
+        ],
+        "ranked_unique": [
+          "1"
+        ],
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "recall@1": 1.0,
+        "recall@3": 1.0,
+        "recall@5": 1.0,
+        "rr": 1.0,
+        "ndcg@5": 1.0,
+        "csv_first_gold_rank": "1",
+        "csv_all_gold_in_top5": "True"
+      },
+      {
+        "question": 2,
+        "gold": [
+          "3"
+        ],
+        "ranked_unique": [
+          "3"
+        ],
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "recall@1": 1.0,
+        "recall@3": 1.0,
+        "recall@5": 1.0,
+        "rr": 1.0,
+        "ndcg@5": 1.0,
+        "csv_first_gold_rank": "1",
+        "csv_all_gold_in_top5": "True"
+      },
+      {
+        "question": 3,
+        "gold": [
+          "5"
+        ],
+        "ranked_unique": [
+          "5"
+        ],
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "recall@1": 1.0,
+        "recall@3": 1.0,
+        "recall@5": 1.0,
+        "rr": 1.0,
+        "ndcg@5": 1.0,
+        "csv_first_gold_rank": "1",
+        "csv_all_gold_in_top5": "True"
+      },
+      {
+        "question": 4,
+        "gold": [
+          "10"
+        ],
+        "ranked_unique": [
+          "10"
+        ],
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "recall@1": 1.0,
+        "recall@3": 1.0,
+        "recall@5": 1.0,
+        "rr": 1.0,
+        "ndcg@5": 1.0,
+        "csv_first_gold_rank": "1",
+        "csv_all_gold_in_top5": "True"
+      },
+      {
+        "question": 5,
+        "gold": [
+          "9"
+        ],
+        "ranked_unique": [
+          "9"
+        ],
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "recall@1": 1.0,
+        "recall@3": 1.0,
+        "recall@5": 1.0,
+        "rr": 1.0,
+        "ndcg@5": 1.0,
+        "csv_first_gold_rank": "1",
+        "csv_all_gold_in_top5": "True"
+      },
+      {
+        "question": 6,
+        "gold": [
+          "8"
+        ],
+        "ranked_unique": [
+          "8"
+        ],
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "recall@1": 1.0,
+        "recall@3": 1.0,
+        "recall@5": 1.0,
+        "rr": 1.0,
+        "ndcg@5": 1.0,
+        "csv_first_gold_rank": "1",
+        "csv_all_gold_in_top5": "True"
+      },
+      {
+        "question": 7,
+        "gold": [
+          "9"
+        ],
+        "ranked_unique": [
+          "9"
+        ],
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "recall@1": 1.0,
+        "recall@3": 1.0,
+        "recall@5": 1.0,
+        "rr": 1.0,
+        "ndcg@5": 1.0,
+        "csv_first_gold_rank": "1",
+        "csv_all_gold_in_top5": "True"
+      },
+      {
+        "question": 8,
+        "gold": [
+          "4"
+        ],
+        "ranked_unique": [
+          "4"
+        ],
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "recall@1": 1.0,
+        "recall@3": 1.0,
+        "recall@5": 1.0,
+        "rr": 1.0,
+        "ndcg@5": 1.0,
+        "csv_first_gold_rank": "1",
+        "csv_all_gold_in_top5": "True"
+      },
+      {
+        "question": 9,
+        "gold": [
+          "10"
+        ],
+        "ranked_unique": [
+          "10"
+        ],
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "recall@1": 1.0,
+        "recall@3": 1.0,
+        "recall@5": 1.0,
+        "rr": 1.0,
+        "ndcg@5": 1.0,
+        "csv_first_gold_rank": "1",
+        "csv_all_gold_in_top5": "True"
+      },
+      {
+        "question": 10,
+        "gold": [
+          "9"
+        ],
+        "ranked_unique": [
+          "9"
+        ],
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "recall@1": 1.0,
+        "recall@3": 1.0,
+        "recall@5": 1.0,
+        "rr": 1.0,
+        "ndcg@5": 1.0,
+        "csv_first_gold_rank": "1",
+        "csv_all_gold_in_top5": "True"
+      },
+      {
+        "question": 11,
+        "gold": [
+          "6",
+          "7"
+        ],
+        "ranked_unique": [
+          "7",
+          "6"
+        ],
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "recall@1": 0.5,
+        "recall@3": 1.0,
+        "recall@5": 1.0,
+        "rr": 1.0,
+        "ndcg@5": 1.0,
+        "csv_first_gold_rank": "1",
+        "csv_all_gold_in_top5": "True"
+      },
+      {
+        "question": 12,
+        "gold": [
+          "4"
+        ],
+        "ranked_unique": [
+          "4"
+        ],
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "recall@1": 1.0,
+        "recall@3": 1.0,
+        "recall@5": 1.0,
+        "rr": 1.0,
+        "ndcg@5": 1.0,
+        "csv_first_gold_rank": "1",
+        "csv_all_gold_in_top5": "True"
+      },
+      {
+        "question": 13,
+        "gold": [
+          "2",
+          "9"
+        ],
+        "ranked_unique": [
+          "9",
+          "2"
+        ],
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "recall@1": 0.5,
+        "recall@3": 1.0,
+        "recall@5": 1.0,
+        "rr": 1.0,
+        "ndcg@5": 1.0,
+        "csv_first_gold_rank": "1",
+        "csv_all_gold_in_top5": "True"
+      }
+    ]
+  }
+}
