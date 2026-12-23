@@ -215,6 +215,36 @@ def clean_extracted_text(text: str, words: frozenset[str] = frozenset()) -> str:
     return joined.strip()
 
 
+def _find_gutter(narrow_blocks: list, page_width: float) -> float | None:
+    """Return the x position of the gutter between the first two text columns, or None.
+
+    Columns are recognised by their shared left edges: at least three narrow blocks starting at about
+    the same x form a column start. A short centred title or author line starts somewhere else, so it
+    does not create a column start. The gutter is the midpoint between the right edge of the left
+    column's text and the left edge of the next column. If the two columns do not leave a real gap,
+    or fewer than two column starts exist (single-column pages), no gutter is returned.
+    """
+    margin = 8.0
+    if len(narrow_blocks) < 6 or page_width <= 0:
+        return None
+    by_left = sorted(narrow_blocks, key=lambda b: float(b[0]))
+    clusters: list[list] = []
+    for b in by_left:
+        if clusters and float(b[0]) - float(clusters[-1][-1][0]) <= margin:
+            clusters[-1].append(b)
+        else:
+            clusters.append([b])
+    columns = [c for c in clusters if len(c) >= 3]
+    if len(columns) < 2:
+        return None
+    left, right = columns[0], columns[1]
+    left_edge = max(float(b[2]) for b in left)
+    right_edge = min(float(b[0]) for b in right)
+    if right_edge - left_edge < 2 * margin:
+        return None
+    return (left_edge + right_edge) / 2
+
+
 def _cluster_columns_by_xgap(blocks: list, page_width: float) -> tuple[list[list], list] | None:
     """Group blocks into left-to-right column bands separated by a wide shared gap.
 
@@ -236,6 +266,15 @@ def _cluster_columns_by_xgap(blocks: list, page_width: float) -> tuple[list[list
     narrow_blocks = [b for b in blocks if (float(b[2]) - float(b[0])) <= narrow_cutoff]
     if len(narrow_blocks) < 4:
         return None
+
+    # A short centred title or author line can be "narrow" yet still cross the gutter. Left in place it
+    # bridges the two columns into one band, so the page falls back to plain sorting (interleaved text).
+    # Such blocks are set aside for band detection; they are still placed as spanning blocks below.
+    gutter = _find_gutter(narrow_blocks, page_width)
+    if gutter is not None:
+        narrow_blocks = [b for b in narrow_blocks if not (float(b[0]) < gutter + 8.0 and float(b[2]) > gutter - 8.0)]
+        if len(narrow_blocks) < 4:
+            return None
 
     intervals = sorted((float(b[0]), float(b[2])) for b in narrow_blocks)
     bands: list[list[float]] = []
