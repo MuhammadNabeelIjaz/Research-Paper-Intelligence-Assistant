@@ -171,6 +171,7 @@ def test_search_empty_query_raises(tmp_path: Path) -> None:
         search_service.search("   ")
 
 
+@pytest.mark.integration
 def test_local_onnx_embedding_provider_dimensions_and_semantic_ranking() -> None:
     """Verify real LocalOnnxEmbeddingProvider outputs 384-dim normalized vectors and ranks semantically."""
     provider = create_embedding_provider("local")

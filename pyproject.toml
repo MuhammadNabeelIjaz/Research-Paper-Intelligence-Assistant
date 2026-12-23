@@ -39,4 +39,7 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
-addopts = "-v"
+addopts = "-v -m 'not integration'"
+markers = [
+    "integration: needs the real MiniLM model (downloaded on first use); run with: pytest -m integration",
+]
