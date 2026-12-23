@@ -583,13 +583,20 @@ def _infer_title_from_first_page(
             y0 = float(bbox[1])
             parts: list[str] = []
             max_size = 0.0
+            prev_x1: float | None = None
             for span in line.get("spans", []):
                 text = span.get("text", "")
                 size = float(span.get("size", 0.0))
                 if size > 0:
                     all_sizes.append(size)
                 if text.strip():
+                    span_bbox = span.get("bbox", (0.0, 0.0, 0.0, 0.0))
+                    gap = float(span_bbox[0]) - prev_x1 if prev_x1 is not None else 0.0
+                    # Word spaces are often only positions between spans, so a clear horizontal gap is a space.
+                    if prev_x1 is not None and gap > max(size, 1.0) * 0.12:
+                        parts.append(" ")
                     parts.append(text)
+                    prev_x1 = float(span_bbox[2])
                     max_size = max(max_size, size)
 
             line_text = " ".join(unicodedata.normalize("NFKC", "".join(parts)).split()).strip()
