@@ -6,7 +6,10 @@ compare papers. It was built to the brief of *AI/ML Internship Project 3* (the b
 
 > **Status: version 0.1.0.** The application works end to end and its offline tests pass. **Answer quality is weak**
 > in the only evaluated configuration (keyless extractive mode): 0 of 13 answerable questions were fully correct.
-> See [evaluation results](docs/TESTING_AND_EVALUATION.md#evaluation-round-1).
+> See [evaluation results](docs/TESTING_AND_EVALUATION.md#evaluation-round-1). The round-2 fixes on branch
+> `fix/rpia-quality-improvements` (column order, answer budget, citations, stemming, cross-paper ordering, Gemini defaults)
+> are automated-tested and smoke-checked only; they have **not** been re-judged. See
+> [round 2](docs/TESTING_AND_EVALUATION.md#round-2-checks-branch-fixrpia-quality-improvements-24-december-2026).
 
 ## Problem and objectives
 

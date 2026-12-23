@@ -29,6 +29,18 @@ Do not delete the side branch or the archive ref: they hold the creation-time re
 An earlier packaging note records that a read-only check showed the public `main` at `80482da`. That differs from the
 local `origin/main`, so compare them before any push.
 
+## Revision on branch `fix/rpia-quality-improvements` (24 December 2026)
+
+- The owner's GitHub repository could not be attached to the working session, so the Git history above was not available
+  to the revision. The revision was made on a local copy of the submitted ZIP. Its first commit, `chore: import project ZIP
+  as baseline (no original Git history available)`, is an import of the package, not a record of development.
+- That local repository has a `main` branch with the baseline commit and a branch `fix/rpia-quality-improvements` with the
+  revision commit. The local repository's signing setting was turned off for that repository only, so the commits are
+  not signed.
+- Nothing was pushed or merged, and no history was rewritten. The owner's `main` and the reconstructed history described
+  above were not changed, because they are not in this package.
+- The commit timestamps are the real times of the work, not planned or reconstructed dates.
+
 ## How the history was produced
 
 1. 42 commits (`c598147` to `b99bbf4`) were created from 00:51 to 02:28 UTC on 23 December, and `v0.1.0` was tagged.
@@ -202,7 +214,7 @@ implemented**.
 | 3 — Grounded Q&A | Implemented |
 | 4 — Structured summaries | Implemented |
 | 5 — Paper comparison | Implemented |
-| 6 — Quality and usability | Implemented; 374 offline tests and 1 real-model integration test passed on 23 December 2026. Accuracy is weak |
+| 6 — Quality and usability | Implemented; 374 offline tests and 1 real-model integration test passed on 23 December 2026 (branch: 391 offline tests). Accuracy is weak, and round-2 fixes are not re-judged |
 | 7 — Final demo and report | Report: [evaluation](TESTING_AND_EVALUATION.md#evaluation-round-1) and [architecture](ARCHITECTURE.md). No demo recording |
 
 ### 8. Testing and Evaluation

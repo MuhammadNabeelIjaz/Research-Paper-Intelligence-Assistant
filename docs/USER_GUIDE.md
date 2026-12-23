@@ -107,7 +107,7 @@ Source: `rag/llm.py`.
 | `LLM_PROVIDER` | Needs `LLM_API_KEY` | Default `LLM_MODEL` | Default `LLM_BASE_URL` |
 |---|---|---|---|
 | `extractive` | No | n/a (no external call) | n/a |
-| `gemini` | Yes | `gemini-2.0-flash` | n/a (fixed Google endpoint) |
+| `gemini` | Yes | `gemini-3.6-flash` (branch; `main` used the retired `gemini-2.0-flash`) | n/a (fixed Google endpoint) |
 | `groq` | Yes | `llama-3.1-8b-instant` | `https://api.groq.com/openai/v1` |
 | `openrouter` | Yes | `meta-llama/llama-3.1-8b-instruct:free` | `https://openrouter.ai/api/v1` |
 | `huggingface` | Yes | `mistralai/Mistral-7B-Instruct-v0.3` | n/a (fixed HF endpoint) |
@@ -119,9 +119,9 @@ Source: `rag/llm.py`.
 Free-tier availability and rate limits for all four providers are controlled by the respective companies
 and can change at any time; verify current limits on each provider's own site before relying on them.
 
-Note: the project's notes record that Google shut down `gemini-2.0-flash` on 1 June 2026. **This date was not
-re-verified by the documentation audit** (no web lookup was made). Set `LLM_MODEL` to a current model that
-you have confirmed with Google when using Gemini.
+Note: Google's deprecation page lists `gemini-2.0-flash` as shut down on 1 June 2026, with `gemini-3.6-flash` as its
+replacement (page retrieved as a stored copy on 2 November 2026). The default is now `gemini-3.6-flash`. This has not been
+called with a live key, so set `LLM_MODEL` to a model you have confirmed with Google before relying on Gemini.
 
 ### Embedding providers and their defaults
 
@@ -130,12 +130,16 @@ Source: `search/embeddings.py`.
 | `EMBEDDING_PROVIDER` | Needs a key | Notes |
 |---|---|---|
 | `local` | No | ChromaDB's bundled ONNX MiniLM-L6-v2 default embedding function; downloads the model on first use |
-| `gemini` | Yes (`LLM_API_KEY`) | Google's `text-embedding-004` by default; reuses `LLM_API_KEY`, not a separate key variable |
+| `gemini` | Yes (`LLM_API_KEY`) | Google's `gemini-embedding-001` by default (branch; `main` used the retired `text-embedding-004`); reuses `LLM_API_KEY` |
 | `hash` | No | Deterministic n-gram hash projection; no semantic understanding, used for fully offline/deterministic testing — not recommended for real use |
 
-Note: the project's notes record that Google shut down `text-embedding-004` on 14 January 2026. **This date was
-not re-verified by the documentation audit.** Set `EMBEDDING_MODEL` to a current model; this has not been tested with
-the project.
+Note: Google's deprecation page lists `text-embedding-004` as shut down on 14 January 2026. Its replacement is named as
+`gemini-embedding-2`, but that model does not accept the `task_type` field this code sends, so the default is
+`gemini-embedding-001`, which still accepts it. Neither has been called with a live key.
+
+**Changing the embedding model needs a re-index.** The vector store rejects a different vector dimension with
+`IndexCompatibilityError`, but it does not compare model names. Two models with the same dimension would silently share
+one index, so re-index after any change of `EMBEDDING_PROVIDER` or `EMBEDDING_MODEL` (`POST /documents/reindex?force=true`).
 
 Note that the Gemini embedding provider reuses `LLM_API_KEY`, the same variable used for the Gemini LLM
 provider — there is no separate `EMBEDDING_API_KEY`.

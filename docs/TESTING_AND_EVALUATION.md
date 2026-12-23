@@ -14,9 +14,10 @@ Identifiers such as `D9-01` or `Stage 14` in tests refer to a tracking log that 
 
 ### Inventory
 
-31 test files, 267 test functions in total (counted with
+31 test files, 267 test functions in total on `main` (counted with
 `grep -c "^def test_" tests/test_*.py`). Parametrized cases make pytest collect more tests than that: a
 collection run on 23 December 2026 gave 375 test cases (374 offline and 1 integration).
+On branch `fix/rpia-quality-improvements`: 32 test files, 284 test functions, 392 collected cases (391 offline and 1 integration).
 
 | File | Tests | Covers |
 |---|---:|---|
@@ -50,7 +51,8 @@ collection run on 23 December 2026 gave 375 test cases (374 offline and 1 integr
 | `test_vector_recall.py` | 3 | Exact nearest-neighbor recall vs. approximate search |
 | `test_portable_file_paths.py` | 3 | Stored PDF paths remain valid after the data folder is moved/copied |
 | `test_api_endpoints.py` | 3 | End-to-end integration tests for the FastAPI backend and UI module |
-| `test_multicolumn_layout_preservation.py` | 1 | Multi-column PDF layout text-order preservation |
+| `test_multicolumn_layout_preservation.py` | 3 | Multi-column PDF layout text-order preservation (branch: +2 gutter-crossing title and single-column guard) |
+| `test_answer_quality_regressions.py` | 15 | Branch only: stemmer families, framing-word refusals, budgeted sentence selection, extractive citations, cross-paper ordering, Gemini defaults, hidden API keys |
 
 ### Recorded runs (23 December 2026, Linux, Python 3.12.3)
 
@@ -59,6 +61,7 @@ collection run on 23 December 2026 gave 375 test cases (374 offline and 1 integr
 | Owner's run | 374 passed, 1 deselected | 1 passed with cached model; 1 failed without cache or network |
 | Documentation sandbox, no model access | 374 passed, 1 deselected | 1 failed: model host unreachable (environment) |
 | Evaluation round 1 | 372/372 | not separated at the time |
+| Branch `fix/rpia-quality-improvements`, 24 December 2026 | 391 passed, 1 deselected | 1 failed: model host blocked in the sandbox (environment) |
 | Before the integration test was separated | 371 passed, 1 failed (model unavailable) | |
 
 The official model host was blocked in the owner's run too, so the model came from the npm package
@@ -233,8 +236,9 @@ partly or not; open the cited page to judge the citation; and for unanswerable o
 
 ## Limitations
 
-- Accuracy is weak, as measured above. The extractive answer uses only the first three passages and cuts snippets at
-  400 characters.
+- Accuracy is weak, as measured above. **These two statements describe the round-1 code on `main`.** On the branch the
+  extractive answer draws on passages within a 1,600-character budget and selected sentences are no longer cut mid-way
+  (see Round 2 below). Neither change has been judged by a person.
 - Windows, Python 3.11, live LLM providers, Gemini embeddings and a browser session were not tested.
 - No screen-recorded demo is included.
 
@@ -270,8 +274,10 @@ partly or not; open the cited page to judge the citation; and for unanswerable o
   paraphrased or synthesized, which is a deliberate grounding guarantee but a different user experience
   than a fully generative answer.
 
-- **Default Gemini models are retired.** The code defaults to `gemini-2.0-flash` (shut down by Google on
-  1 June 2026) and `text-embedding-004` (shut down on 14 January 2026). Set `LLM_MODEL` and `EMBEDDING_MODEL`
+- **Default Gemini models were retired (fixed on the branch, not live-tested).** `main` defaulted to `gemini-2.0-flash` and
+  `text-embedding-004`, which Google's deprecation page lists as shut down on 1 June 2026 and 14 January 2026. The branch
+  defaults to `gemini-3.6-flash` and `gemini-embedding-001`, the replacements that page names (`gemini-embedding-2` is not
+  used because it rejects the `task_type` field this code sends). No live Gemini call was made. Set `LLM_MODEL` and `EMBEDDING_MODEL`
   to current models. No Gemini call was tested.
 - The Hugging Face endpoint hard-coded in `rag/llm.py` was not tested and may no longer be current.
 
@@ -284,9 +290,54 @@ partly or not; open the cited page to judge the citation; and for unanswerable o
 - There is no multi-user account system; `API_TOKEN`/`UI_PASSWORD` gate the whole deployment, not
   individual users (see [security](ARCHITECTURE.md#security)).
 
+## Round 2 checks (branch `fix/rpia-quality-improvements`, 24 December 2026)
+
+**No new judged evaluation was run.** The ten research PDFs, the owner's judgement tables and the evaluation logs are not
+in the repository or the submitted package, so the round-1 accuracy results cannot be re-measured. Everything below is an
+automated test or a small smoke check on generated text. None of it is evidence of answer accuracy.
+
+Commands and results (Python 3.13.18, Linux sandbox, no network access to the model host):
+
+| Command | Result |
+|---|---|
+| `pytest -m 'not integration'` | 391 passed, 1 deselected |
+| `pytest -m integration` | 1 failed: `chroma-onnx-models.s3.amazonaws.com` blocked by the sandbox proxy (environment, not code) |
+| Baseline versus branch, `test_answer_quality_regressions.py` and `test_multicolumn_layout_preservation.py` | Baseline code: 15 failed, 3 passed. Branch: 18 passed |
+
+What changed and what was checked:
+
+- **Two-column reading order.** A short centred title that crosses the gutter counted as a narrow block, merged the two
+  column bands, and forced plain sorting. The gutter is now found from the shared left edges of the columns, and blocks
+  crossing it are treated as spanning text. Checked on a generated two-column page: left-column lines now precede
+  right-column lines. Not checked on BERT or the RAG survey page, because those PDFs are not in the package.
+- **Sentence selection and the answer budget.** Selected sentences were joined in document order and then cut at 400
+  characters. Sentences are now added in score order while they fit, and an over-long sentence is windowed around the
+  matched term. The extractive answer draws on passages up to a total of 1,600 characters, not only the first three.
+- **Citations.** For extractive answers, citations are built from the passages that are actually quoted.
+- **Stemming and refusals.** `assess`, `assesses`, `assessed` and `assessing` now share a stem, as do `propose`/`proposed`
+  and `study`/`studied`. Question-framing verbs (for example "sit", "acknowledge", "imply", "newer") are no longer
+  distinctive terms. Refusals for terms that really are absent still happen (a test checks this).
+- **Cross-paper questions.** "Which paper ... and which paper ..." is now treated as cross-paper, and the best passage
+  of each paper leads the answer.
+- **Provider defaults.** See the Gemini limitation above. `Settings` no longer prints API keys in its `repr`.
+
+End-to-end smoke check (generated papers in the style of Adam and BERT, uploaded through `POST /documents/upload`, keyless
+hash embeddings, extractive answers, outputs not checked against the papers):
+
+1. "What share of tokens does BERT mask, and how are they replaced?" is answered with the whole relevant passage and a
+   page citation. (On `main` the answer quoted only the first three passages.)
+2. "Which paper proposes an algorithm for stochastic optimization, and which paper evaluates on the GLUE benchmark?"
+   is answered with one quoted passage from each paper, each cited. (On `main` the evidence gate refused it.)
+3. "Compare the two papers: what do they say about efficient memory and about masked tokens?" still cites only BERT.
+   The Adam passage did not reach the similarity threshold under the keyless hash provider. **Not fixed.**
+4. "What default values does Adam suggest for its hyper-parameters?" is refused, because "hyper" and "parameter" do not
+   occur in the generated text, which says "default settings". The keyless provider matches words, not meanings. **Not fixed.**
+
 ## Improvement roadmap
 
-Accuracy improvement has not started. Nothing below is implemented; each item needs owner approval. Paths are under
+Round 2 on the branch implemented items 1, 2 and 4 (partly), item 3 for the gutter-crossing title case, item 6
+(partly, ordering only) and item 9 (provider defaults only). Items 5, 7 and 8 are not implemented, and item 9 has no live
+test. Status is in the table after each item. Nothing here is a measured accuracy gain. Paths are under
 `src/research_assistant/`.
 
 **Status words.** *Confirmed*: reproduced on the code and real papers. *Observed*: the symptom is in the
@@ -311,6 +362,8 @@ Item 3 has the widest impact and changes stored text, so measure items 5 to 7 ag
 
 ### 1. Values cut off by the snippet limit (confirmed)
 
+**Status (branch): implemented.** `best_sentences` fills the budget with whole sentences in score order. Tests: `test_answer_quality_regressions.py`. Not re-judged.
+
 - **Evidence:** for Q2, Q6 and Q7 a retrieved passage contained the value and `best_sentences()` selected the
   sentence in its top three, yet the returned snippet lacked it.
 - **Files:** `rag/evidence.py` (`best_sentences`).
@@ -326,6 +379,8 @@ Item 3 has the widest impact and changes stored text, so measure items 5 to 7 ag
 
 ### 2. Only three passages reach the answer (confirmed)
 
+**Status (branch): implemented for the extractive answer.** A 1,600-character budget over all relevant passages, with citations for the quoted ones only. The LLM path was not changed. Not re-judged.
+
 - **Evidence:** Q5's passage with `378,256` and `75%` was ranked fourth of five. For Q7 the passage with the
   baseline `0.728` was also fourth.
 - **Files:** `rag/service.py` (`_synthesize_extractive_qa`, `hits[:3]`).
@@ -338,6 +393,8 @@ Item 3 has the widest impact and changes stored text, so measure items 5 to 7 ag
 - **Validate:** rerun verdicts and record answer length before and after.
 
 ### 3. Two-column pages are interleaved (confirmed)
+
+**Status (branch): partly implemented.** The gutter-crossing title case is fixed and tested on a generated page. The other flagged pages (17 in 6 papers) have not been re-measured, because the papers are not available. Column order on real BERT and RAG-survey page 1 is unverified.
 
 - **Evidence:** 9 of 22 sampled citations garbled; 21 of 138 quotes badly out of order; BERT summary 0/12. The
   heuristic flagged 17 pages in 6 papers (it can over- or under-flag).
@@ -356,6 +413,8 @@ Item 3 has the widest impact and changes stored text, so measure items 5 to 7 ag
 - **Validate:** reread the 22 sampled citations and every changed page of two papers by eye.
 
 ### 4. Refusals triggered by wording (confirmed)
+
+**Status (branch): partly implemented.** The stemmer and the framing-word list are fixed, with tests. Paraphrases that the keyless provider cannot match are still refused (Round 2, check 4). Wrong refusals have not been re-counted against the owner's questions.
 
 - **Evidence:** refusals naming `sit`, `acknowledge`, `imply`, `asses`, `newer`.
 - **Files:** `rag/evidence.py` (`stem`, `content_terms`, `assess_question_evidence`).
@@ -385,6 +444,8 @@ Item 3 has the widest impact and changes stored text, so measure items 5 to 7 ag
 - **Validate:** judge the top five again by the same R/P/N rule.
 
 ### 6. Multi-paper questions cover one paper (observed)
+
+**Status (branch): partly implemented.** Cross-paper wording is detected and each paper's best passage leads. Retrieval per paper is not implemented, so a paper whose passage misses the similarity threshold is still absent (Round 2, check 3).
 
 - **Evidence:** Q11 retrieved five passages from paper 07 and none from 06; Q12 cited 06 and 07, not 04.
 - **Files:** `rag/service.py` (`answer_question`), `search/service.py`.
@@ -417,8 +478,10 @@ Item 3 has the widest impact and changes stored text, so measure items 5 to 7 ag
 
 ### 9. Real LLM, performance and reliability
 
-- Before any Gemini run, replace the retired default models (`gemini-2.0-flash`, `text-embedding-004`; see
-  [limitations](#limitations)).
+**Status (branch): partly implemented.** Gemini defaults replaced by the models the deprecation page names; the request format is unchanged. No live call, and no LLM evaluation.
+
+- Before any Gemini run, check the defaults against current model documentation: the branch uses `gemini-3.6-flash` and
+  `gemini-embedding-001` (see [limitations](#limitations)); neither has been exercised with a key.
 - No LLM provider has been evaluated, so grounding, claim checking and citation behaviour with generated text
   are unknown. With a key, evaluate it as a separate configuration. A better model will not repair missing or
   interleaved evidence.

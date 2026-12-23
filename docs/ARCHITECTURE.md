@@ -34,6 +34,10 @@ Upload (bytes) → DocumentService.upload_pdfs()
   → ChromaVectorStore.upsert_chunks() [search/vector_store.py]
 ```
 
+Reading order on multi-column pages is taken from the text columns. The gutter is located from the shared left edges
+of at least three narrow blocks per column, and blocks that cross it (such as a short centred title) are placed as
+spanning text above or below the columns. A page with no such gutter keeps PyMuPDF's sorted order.
+
 Chunking is page- and section-aware: a page's text is first split at detected section headings, then
 decomposed into overlapping spans close to `CHUNK_SIZE` characters with `CHUNK_OVERLAP` characters of
 overlap between adjacent chunks, snapping overlap boundaries to natural text breaks. Each resulting
@@ -71,6 +75,11 @@ Question (text) → RAGService.answer_question()
       — or, with LLM_PROVIDER=extractive, a deterministic extractive synthesis that assembles
         the answer directly from retrieved passages instead of calling an external model
   → citation construction (paper, page, optional excerpt)
+
+With `LLM_PROVIDER=extractive`, the answer is assembled from the best sentences of the retrieved passages, in ranking
+order, within a total budget of 1,600 characters. A passage whose snippet shares no question term is skipped. The
+citations are built only for the passages quoted in the answer. For a question about several papers, the best passage
+of each paper leads.
   → (if GROUNDING_VERIFIER=llm) LLMClaimVerifier re-checks claims against the evidence
   → QAResponse (answer, citations, has_sufficient_evidence, warnings)
 ```
@@ -198,7 +207,7 @@ RPIA is meant for one user or a trusted network and has no user accounts. Prompt
   `API_TOKEN`, `UI_PASSWORD`, verifier key variants) is left empty.
 - `.streamlit/secrets.toml` is also excluded by `.gitignore`.
 - `LLM_API_KEY` and `API_TOKEN` are read from the environment at startup and are not written to logs by
-  the application code reviewed here.
+  the application code reviewed here. The API-key fields of `Settings` are excluded from its `repr`.
 
 ### Network exposure
 
