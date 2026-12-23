@@ -94,7 +94,7 @@ implemented**.
 | 3 — Grounded Q&A | Implemented |
 | 4 — Structured summaries | Implemented |
 | 5 — Paper comparison | Implemented |
-| 6 — Quality and usability | Implemented; 371 of 372 tests passed on 23 December 2026 (the other needs a model download). Accuracy is weak |
+| 6 — Quality and usability | Implemented; 374 offline tests and 1 real-model integration test passed on 23 December 2026. Accuracy is weak |
 | 7 — Final demo and report | Report: [`evaluation/FINAL_REPORT.md`](evaluation/FINAL_REPORT.md). No demo recording |
 
 ## 8. Testing and Evaluation

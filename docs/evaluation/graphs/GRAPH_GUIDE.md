@@ -23,4 +23,4 @@ Not included, because the project cannot support them honestly:
 - Recall, F1 and ROC curves: nobody has labelled every relevant passage in the papers.
 
 > **Note.** Graph 10 shows the result recorded during evaluation (372/372). A later run of the same code gave
-> 371 passed, 1 failed (model download blocked).
+> 371 passed, 1 failed (model download blocked). A later run on 23 December 2026, after the real-model test was separated, gave 374 passed with 1 deselected, and that test passed on its own.

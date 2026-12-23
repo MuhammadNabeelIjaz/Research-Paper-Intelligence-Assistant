@@ -15,6 +15,7 @@ requirement-by-requirement account of what is implemented.
 ## Table of Contents
 
 - [Key Features](#key-features)
+- [Screenshots](#screenshots)
 - [Technology Stack](#technology-stack)
 - [System Architecture](#system-architecture)
 - [Project Structure](#project-structure)
@@ -59,6 +60,54 @@ requirement-by-requirement account of what is implemented.
   zero-cost, keyless fallback mode that needs no external API key at all.
 - **Streamlit interface** — a five-tab UI (Library, Search, Q&A, Summary, Comparison) that talks to the
   REST API.
+
+## Screenshots
+
+Taken with local MiniLM embeddings and no LLM (extractive mode), so they show the real limits of this version.
+
+### Library and upload
+
+The library tab with upload control and per-paper warnings.
+
+![Library and upload](docs/evidence/screenshots/01_Main_Application.png)
+
+### Upload result and document library
+
+Ten indexed papers with their extracted metadata.
+
+![Upload result and document library](docs/evidence/screenshots/02_PDF_Upload_and_Library.png)
+
+### Semantic search
+
+Ranked passages with page, section and score.
+
+![Semantic search](docs/evidence/screenshots/03_Semantic_Search.png)
+
+### Question answering with citations
+
+An extractive answer. Here the passages do not state the default values asked for.
+
+![Question answering with citations](docs/evidence/screenshots/04_RAG_QA_with_Citations.png)
+
+### Structured summary
+
+Six cited fields. Some text is garbled by the known two-column extraction problem.
+
+![Structured summary](docs/evidence/screenshots/05_Structured_Summary.png)
+
+### Multi-paper comparison
+
+Two papers compared, with a cited cell per dimension.
+
+![Multi-paper comparison](docs/evidence/screenshots/06_Multi_Paper_Comparison.png)
+
+### Test report
+
+The evaluation-time test run (372 tests, before the integration test was separated).
+
+![Test report](docs/evidence/screenshots/07_Test_Results.png)
+
+Screenshots 03–06 show short excerpts from third-party papers: Liu et al., *Lost in the Middle*; Kingma and Ba, *Adam*; Devlin et al., *BERT*; Lewis et al., *Retrieval-Augmented Generation*; and Gao et al., a survey of RAG. Sources are listed in [`PAPER_CATALOG.csv`](docs/RPIA_REAL_RESEARCH_PAPERS/PAPER_CATALOG.csv). The excerpts remain subject to their owners’ rights.
 
 ## Technology Stack
 
@@ -159,7 +208,7 @@ Research-Paper-Intelligence-Assistant/
 │       └── ui/                    # Streamlit app and its login gate
 └── tests/
     ├── conftest.py
-    └── test_*.py (30 files, 264 test functions)
+    └── test_*.py (31 files, 267 test functions)
 ```
 
 ## Installation
@@ -349,14 +398,23 @@ pytest
 
 `pyproject.toml` configures `pytest` to discover tests under `tests/` with `src` on the Python path.
 
-The repository contains **30 test files** totaling **264 test functions** (counted directly from the test
+The repository contains **31 test files** totaling **267 test functions** (counted directly from the test
 sources), covering PDF extraction edge cases, chunking, duplicate/fingerprint detection, quarantine,
 semantic and lexical search, RAG grounding and verification, API authentication and host filtering,
 database operations, and paper comparison. See [`docs/TESTING.md`](docs/TESTING.md) for the full file list
 and what each area covers.
 
-Last recorded run (23 December 2026, Python 3.12.3, Linux): **371 passed, 1 failed**. The failing test needs
-the MiniLM model, which could not be downloaded in that environment.
+`pytest` needs no internet access. One test loads the real MiniLM model, so it is marked `integration` and
+left out of the default run. Run it with:
+
+```bash
+pytest -m integration
+```
+
+It downloads the model on first use and fails if the model cannot be obtained.
+
+Last recorded run (23 December 2026, Python 3.12.3, Linux): default suite **374 passed, 1 deselected** with
+networking disabled; integration test **1 passed** with the model already in the local cache.
 
 ## Evaluation and Accuracy
 

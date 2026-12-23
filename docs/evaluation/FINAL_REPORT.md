@@ -22,4 +22,4 @@ no real LLM tested; no OCR. See [LIMITATIONS.md](../LIMITATIONS.md). Scores are 
 Fix column order, improve passage selection and the refusal check, test with an LLM, repeat the same questions.
 
 > **Note.** "Tests 372/372" is the result recorded during evaluation. A later run of the same code gave 371 passed,
-> 1 failed (model download blocked). See the [roadmap](../RPIA_IMPROVEMENT_ROADMAP.md) for current future work.
+> 1 failed (model download blocked). A later run on 23 December 2026, after the real-model test was separated, gave 374 passed with 1 deselected, and that test passed on its own. See the [roadmap](../RPIA_IMPROVEMENT_ROADMAP.md) for current future work.

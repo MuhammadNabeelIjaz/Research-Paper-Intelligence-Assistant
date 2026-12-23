@@ -215,3 +215,6 @@ This addendum adds observations; it does not change the record above.
   with real dates. A separate line of two commits that had recorded them earlier (`69a1aa7`, `c04d4b6`, per the
   handover notes) was not supplied; those commits are not in this repository.
 - `v0.1.0` was not moved.
+- The model test described in section 10 as failing for lack of network is now marked `integration`, with its
+  assertions unchanged, and passed when the model was supplied locally. All seven application screenshots are now
+  published. See `TESTING.md`.

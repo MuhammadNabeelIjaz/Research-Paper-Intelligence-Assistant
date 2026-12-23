@@ -17,13 +17,14 @@ The inventory below was compiled by reading the test files. The latest run is re
 
 ## Inventory
 
-30 test files, 264 test functions in total (counted with
+31 test files, 267 test functions in total (counted with
 `grep -c "^def test_" tests/test_*.py`). Parametrized cases make pytest collect more tests than that: a
-collection run on 23 December 2026 gave 372 test cases.
+collection run on 23 December 2026 gave 375 test cases (374 offline and 1 integration).
 
 | File | Tests | Covers |
 |---|---:|---|
 | `test_document_evidence_and_metadata.py` | 33 | Evidence/citation construction and document metadata handling |
+| `test_local_embedding_adapter.py` | 3 | The local embedding provider’s own logic, offline, with a stand-in model |
 | `test_pdf_processing.py` | 25 | PDF validation, sanitization, hashing, and PyMuPDF text extraction |
 | `test_document_management.py` | 17 | `DocumentService`: upload, deduplication, delete, retry, consistency |
 | `test_text_chunking.py` | 16 | The section-aware recursive chunking engine |
@@ -77,17 +78,31 @@ The last two rows are inherently manual exercises (the brief asks for human judg
 relevance and citation accuracy), so an automated test cannot fully stand in for them. Round 1 is recorded
 in `docs/evaluation/`; `docs/EVALUATION.md` holds a further unrun question set.
 
+## Offline tests and the integration test
+
+`pytest` runs every test except those marked `integration`, and needs no network.
+
+| Command | What it checks |
+|---|---|
+| `pytest` | The offline suite |
+| `pytest -m integration` | The real MiniLM model: 384-dimension normalised vectors and semantic ranking |
+
+ChromaDB downloads the model (about 80 MB compressed) on first use into `~/.cache/chroma/onnx_models/`.
+The integration test fails, and is not skipped, if the model cannot be obtained. Run it before a release.
+`test_local_embedding_adapter.py` uses a stand-in model, so it does not show that the real model works.
+
 ## Last recorded run
 
-Recorded during the history correction on 23 December 2026, from the repository state at commit
-`b99bbf4` (the code is unchanged by the correction commits). Command:
-`python -m pytest -p no:cacheprovider -o addopts=""` in a virtual environment created from
-`requirements.txt`, Python 3.12.3.
+23 December 2026, Python 3.12.3, Linux.
 
-- Result: **371 passed, 1 failed** (372 collected), in about 18 seconds.
-- Failing test: `tests/test_semantic_search.py::test_local_onnx_embedding_provider_dimensions_and_semantic_ranking`.
-  It needs the ONNX embedding model, which is downloaded on first use. The sandbox used for this run blocks
-  outbound name resolution, so the download failed with `Name or service not known`. This is an environment
-  restriction; the test was not changed.
+- `pytest`, networking disabled and no model cache: **374 passed, 1 deselected**.
+- `pytest -m integration`, model in the local cache: **1 passed**.
+- The same integration test with no cache and no network: **1 failed**, as expected.
 
-Run the suite again on a machine with network access to confirm the model test passes.
+The model download host was not reachable, so `model.onnx` and `tokenizer.json` came from the npm package
+`@xcidos/genesis-memory-model@0.1.0-alpha.1`. The SHA-256 of `model.onnx`
+(`6fd5d72fe4589f189f8ebc006442dbb529bb7ce38f8082112682524616046452`) matches the file published by
+`sentence-transformers/all-MiniLM-L6-v2` on Hugging Face. The other files were not hash-checked, and
+ChromaDB's own download was not exercised.
+
+Earlier runs, before the integration test was separated, gave 371 passed, 1 failed (model unavailable).
