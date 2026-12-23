@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "research-paper-intelligence-assistant"
+version = "0.1.0"
+description = "Search, question, summarize and compare research papers, with page-level citations."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { file = "LICENSE" }
+dependencies = [
+    "chromadb>=0.5.0",
+    "fastapi>=0.115.0",
+    "httpx>=0.27.0",
+    "numpy>=1.22",
+    "pymupdf>=1.24.0",
+    "python-dotenv>=1.0.0",
+    "python-multipart>=0.0.9",
+    "streamlit>=1.40.0",
+    "tokenizers>=0.20.0,<1.0.0",
+    "uvicorn>=0.32.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[project.urls]
+Repository = "https://github.com/MuhammadNabeelIjaz/Research-Paper-Intelligence-Assistant.git"
+
+[project.scripts]
+research-assistant = "research_assistant.main:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-v -m 'not integration'"
+markers = [
+    "integration: needs the real MiniLM model (downloaded on first use); run with: pytest -m integration",
+]
