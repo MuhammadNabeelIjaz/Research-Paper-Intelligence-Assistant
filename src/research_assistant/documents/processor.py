@@ -191,6 +191,41 @@ def _mark_empty_cells(page: pymupdf.Page, text: str) -> str:
     return "\n".join(lines)
 
 
+_RUN_ON_TOKEN_RE = re.compile(r"[A-Za-z]{3,}[A-Za-z0-9,.]*")
+_NUMBER_WITH_THOUSANDS_RE = re.compile(r"\d{1,3}(?:,\d{3})+")
+
+
+def _split_run_on(token: str, words: frozenset[str]) -> str:
+    """Insert one space into a run-on token, at a case change or before a thousands-separated number.
+
+    The text layer sometimes has no separator between adjacent words ("LongContext", "NIHRMachine",
+    "contains24,970"). A split is accepted only when the token itself is not a document word, the left
+    half is a document word of at least four letters, and the split is at a lowercase-to-uppercase
+    boundary or before a number such as 24,970. Lowercase-only run-ons ("datasethttps") are not split:
+    the same pattern also produced wrong splits inside ordinary words ("associated").
+    """
+    if token.lower() in words:
+        return token
+    cuts = []
+    for cut in range(3, len(token)):
+        left, right = token[:cut], token[cut:]
+        if not left.isalpha() or len(left) < 4 or left.lower() not in words:
+            continue
+        camel_boundary = left[-1].islower() and right[0].isupper() and right.isalpha() and len(right) >= 4 and right.lower() in words
+        if camel_boundary or _NUMBER_WITH_THOUSANDS_RE.fullmatch(right):
+            cuts.append(cut)
+    if len(cuts) != 1:
+        return token
+    cut = cuts[0]
+    return token[:cut] + " " + token[cut:]
+
+
+def _separate_run_on_words(text: str, words: frozenset[str]) -> str:
+    if not words:
+        return text
+    return _RUN_ON_TOKEN_RE.sub(lambda m: _split_run_on(m.group(0), words), text)
+
+
 def clean_extracted_text(text: str, words: frozenset[str] = frozenset()) -> str:
     """Normalize Unicode/ligatures, de-hyphenate line breaks, and clean whitespace."""
     if not text:
@@ -205,6 +240,7 @@ def clean_extracted_text(text: str, words: frozenset[str] = frozenset()) -> str:
     # Join ordinary words hyphenated across a single line break.
     normalized = _DEHYPHENATE_RE.sub(lambda m: _join_line_break(m, words), normalized)
 
+    normalized = _separate_run_on_words(normalized, words)
     cleaned_lines: list[str] = []
     for line in normalized.split("\n"):
         collapsed = re.sub(r"[ \t]{2,}", " ", line.strip())
