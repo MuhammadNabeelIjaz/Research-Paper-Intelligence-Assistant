@@ -1,0 +1,14 @@
+{
+  "provider": "local",
+  "questions": {
+    "development": 13,
+    "unanswerable": 4
+  },
+  "citations_checked": 57,
+  "citation_checks": {
+    "exact on cited page": 25,
+    "not verbatim": 32
+  },
+  "unanswerable_refused": 2,
+  "unanswerable_total": 4
+}
