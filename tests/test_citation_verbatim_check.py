@@ -51,3 +51,21 @@ def test_fragment_cut_mid_word_is_still_matched() -> None:
     # The excerpt is cut at a character limit, so its last word is a prefix of the page word.
     excerpt = "...The Adam optimizer uses a step size of 0.001 and exponential decay rates for the moment est..."
     assert verify.check_excerpt(excerpt, [1], {1: PAGE_ONE}) == "exact on cited page"
+
+
+def test_final_word_cut_to_one_letter_is_matched() -> None:
+    # Excerpt cut at a character limit: the last word is "b" for "by". Previously rejected (prefix needed 3 letters).
+    page = PAGE_TWO + " The model is then trained by minimising a loss over the masked positions."
+    excerpt = "...Masked language models choose fifteen percent of the token positions at random for prediction. The model is then trained by minimising a l..."
+    assert verify.check_excerpt(excerpt, [2], {2: page}) == "exact on cited page"
+
+
+def test_truncated_final_word_with_mismatched_head_is_still_rejected() -> None:
+    # The head is invented, so a one-letter prefix must not rescue the fragment.
+    excerpt = "...Masked language models choose fifteen percent of the token positions at random for ice cream b..."
+    assert verify.check_excerpt(excerpt, [2], {1: PAGE_ONE, 2: PAGE_TWO}) != "exact on cited page"
+
+
+def test_mismatch_in_a_non_final_word_is_still_rejected() -> None:
+    excerpt = "...Masked language models choose twenty percent of the token positions at random for prediction..."
+    assert verify.check_excerpt(excerpt, [2], {1: PAGE_ONE, 2: PAGE_TWO}) != "exact on cited page"

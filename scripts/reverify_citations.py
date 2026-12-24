@@ -23,7 +23,9 @@ def main(pdf_dir: str, csv_path: str) -> None:
     for row in rows:
         pages = list(range(int(row["page_start"]), int(row["page_end"]) + 1))
         row["check_previous"] = row.pop("check")
-        row["check_current"] = check_excerpt(row["excerpt"], pages, reference.get(row["paper"], {}))
+        # Use the full excerpt when the file has one (rounds before round 4 stored only a 400-character prefix).
+        excerpt = row.get("excerpt_full") or row["excerpt"]
+        row["check_current"] = check_excerpt(excerpt, pages, reference.get(row["paper"], {}))
         row["check"] = row["check_current"]
     fieldnames = list(rows[0].keys())
     with open(path, "w", newline="", encoding="utf-8") as handle:

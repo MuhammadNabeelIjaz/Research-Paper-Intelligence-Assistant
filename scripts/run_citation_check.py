@@ -75,7 +75,8 @@ def main(pdf_dir: str, work_dir: str, out_dir: str, provider: str) -> None:
             check = check_excerpt(c["excerpt"], pages, reference.get(paper, {}))
             cite_rows.append({
                 "id": qid, "kind": kind, "paper": paper, "page_start": c["page_start"], "page_end": c["page_end"],
-                "section": c.get("section") or "", "excerpt": c["excerpt"].replace("\n", " ")[:400], "check": check,
+                "section": c.get("section") or "", "excerpt": c["excerpt"].replace("\n", " ")[:400],
+                "excerpt_full": c["excerpt"].replace("\n", " "), "check": check,
             })
 
     with open(out / "qa_answers.csv", "w", newline="", encoding="utf-8") as h:

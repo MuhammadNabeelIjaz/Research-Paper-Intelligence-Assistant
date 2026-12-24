@@ -45,18 +45,21 @@ def contains_sequence(haystack: list[str], needle: list[str]) -> bool:
 def contains_fragment(haystack: list[str], needle: list[str]) -> bool:
     """Exact contiguous match, except that the last token may be a cut-off prefix of the page word.
 
-    Excerpts are cut at a character limit, so a fragment often ends mid-word ("considerab" for "considerably").
-    That is a truncation, not a misquote, so it is allowed here and reported on its own by the caller.
+    Excerpts are cut at a character limit, so a fragment often ends mid-word ("considerab" for "considerably",
+    or "b" for "by"). That is a truncation, not a misquote, so any non-empty prefix of the page word is allowed
+    when the preceding tokens match exactly. A single-token fragment still needs at least three characters.
     """
     if not needle:
         return False
     if len(needle) == 1:
         return any(tok.startswith(needle[0]) for tok in haystack) and len(needle[0]) >= 3
     head, tail = needle[:-1], needle[-1]
+    # The head must match exactly (at least MIN_TOKENS - 1 tokens, since fragments are that long). A final
+    # token cut to one or two letters is a truncation at the excerpt's character limit, so any prefix is accepted.
     for i in range(len(haystack) - len(head)):
         if haystack[i:i + len(head)] == head and i + len(head) < len(haystack):
             word = haystack[i + len(head)]
-            if word == tail or (len(tail) >= 3 and word.startswith(tail)):
+            if word == tail or word.startswith(tail):
                 return True
     return False
 
