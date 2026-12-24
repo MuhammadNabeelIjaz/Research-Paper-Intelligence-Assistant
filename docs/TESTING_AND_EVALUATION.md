@@ -577,3 +577,25 @@ Known limits found this round, not fixed:
 - Retrieval misses for Q1, Q5 and Q7 in the QA check: the expected values exist in the extracted text (Adam's epsilon is written with a Unicode minus, so the keyword check also needs normalising), so the cause is passage selection, not extraction. Tuning on this development set would need a separate holdout first.
 - Extractive answers are passage dumps, not synthesised answers; this is by design when no language model is configured.
 - Years differ from the catalogue for Adam (ICLR 2015 against arXiv 2014) and SWE-bench (ICLR 2024 against arXiv 2023): a convention difference.
+
+### Round 3 addendum: citations, summaries, unanswerable questions (same branch, 24 December 2026)
+
+The brief's checks were run on the ten papers. Its requirement list is in [PROJECT_HISTORY.md](PROJECT_HISTORY.md#coverage-of-the-project-brief); the brief PDF itself is not in the package.
+
+| Check | Result | Status |
+|---|---|---|
+| Citation verbatim check, /qa, 13 dev + 4 unanswerable questions (57 citations) | 35 exact on cited page, 13 partly verbatim, 9 not verbatim | Automatic; not a judgement of support |
+| Summary and comparison citations (91) | 64 exact, 6 partly verbatim, 21 not verbatim | Automatic |
+| Summary and comparison fields (96) | 91 filled, 5 "Not found in paper", 0 empty | Structure only |
+| Unanswerable questions (4, author-written) | 2 refused, 2 answered with sufficient-evidence flag | Measured; defect |
+| Summary/comparison factual accuracy, comparison accuracy, citation support | Not measured: human-verified ground truth required | Unverified |
+
+Defects confirmed on the real papers (not fixed):
+- **Unanswerable questions U1 and U2 answered.** "Transformer translation" batch size was answered from BERT's fine-tuning batch size (32), and a dollar-cost question was answered with unrelated passages; both returned `has_sufficient_evidence=True`. The vocabulary gate passes because each term occurs somewhere in the library. This is the limitation the gate's own docstring records. An earlier attempt at a stricter gate over-refused answerable questions, and there is no holdout to test a new one, so it is left open.
+- **Missing spaces in body text.** The cardiovascular paper's page 1 reads "contains24,970": the PDF has the word break only as a positional gap between spans. A gap-aware block builder was tried; it changed no output on the corpus and broke table tests, so it was reverted (diff kept under scratchpad). The defect stays open and is the main cause of the "not verbatim" citations on that paper.
+- **Title and abstract interleaved on paper 9 page 1.** Its title line and an abstract line are emitted together.
+- **Figure- and equation-heavy pages** (27 flagged pages; Adam p.3) may still read out of order or with garbled glyphs.
+
+Corrected earlier claims: the round-1 "unanswerable refused 4 of 4" does not hold for this corpus and these questions (2 of 4). The first citation check (25 exact, 32 not verbatim) used a stricter rule that failed on fragment joins and mid-word cut-offs; the historical file is kept.
+
+Charts: `docs/evaluation/graphs/00_Consolidated_Evaluation_Dashboard.png` (all measured results and the unmeasured list) and `14`–`18`. Round-1 charts are in `graphs/round1_superseded/` with a README.
