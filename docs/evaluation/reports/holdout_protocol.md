@@ -1,6 +1,6 @@
 # Holdout question set (frozen before tuning)
 
-`holdout_questions_frozen.csv` holds 16 questions: 8 answerable and 8 unanswerable, written against the ten
+`../datasets/holdout_questions_frozen.csv` holds 16 questions: 8 answerable and 8 unanswerable, written against the ten
 research papers in this corpus. The file was committed before any change to the answer gate, so it was not used
 to tune it.
 

@@ -1,0 +1,11 @@
+# Test results, round 5 (branch fix/rpia-continuous-quality-improvement)
+# Tree: commit d067f35 plus the round-5 reorganisation and documentation (uncommitted at run time).
+# Python 3.13 in the project venv; run from the repository root.
+
+Command (offline): PYTHONPATH=src python -m pytest -q -m "not integration" -p no:cacheprovider
+================ 414 passed, 1 deselected, 1 xfailed in 40.74s =================
+
+Command (integration): PYTHONPATH=src python -m pytest -q -m integration -p no:cacheprovider
+====================== 1 passed, 415 deselected in 2.44s =======================
+
+Expected xfail: tests/test_side_by_side_table_order.py (strict; documents the side-by-side table merge defect).

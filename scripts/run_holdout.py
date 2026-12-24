@@ -1,4 +1,4 @@
-"""Run the frozen holdout (docs/evaluation/06_Holdout/holdout_questions_frozen.csv) through /qa, once per code version.
+"""Run the frozen holdout (docs/evaluation/datasets/holdout_questions_frozen.csv) through /qa, once per code version.
 
 Answerable rows: the expected keyword must appear in the answer (keyword presence, not correctness) and the cited
 paper must be the gold paper. Unanswerable rows: the system should decline. Outputs go to the folder given.
@@ -14,7 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from eval_common import build_client, upload_library  # noqa: E402
 
-FROZEN = Path(__file__).resolve().parents[1] / "docs/evaluation/06_Holdout/holdout_questions_frozen.csv"
+FROZEN = Path(__file__).resolve().parents[1] / "docs/evaluation/datasets/holdout_questions_frozen.csv"
 
 
 def main(pdf_dir: str, work_dir: str, out_dir: str, provider: str) -> None:

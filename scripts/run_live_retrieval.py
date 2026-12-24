@@ -5,7 +5,7 @@ each question twice through /search: once against the whole library ("library") 
 question's gold papers ("scoped"). Results use the same CSV schema as the recorded round-1 file, so
 scripts/evaluate_retrieval.py can score both the same way.
 
-Gold papers are the round-1 labels, taken from docs/evaluation/02_Retrieval_Evaluation/retrieval_paper_level.csv.
+Gold papers are the round-1 labels, taken from docs/evaluation/results/retrieval/retrieval_paper_level.csv.
 They are not human-verified ground truth, and these questions were used during development, so the result is a
 development-set measurement only.
 

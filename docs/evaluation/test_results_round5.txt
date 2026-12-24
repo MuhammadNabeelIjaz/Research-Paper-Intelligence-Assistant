@@ -1,8 +1,0 @@
-# Test results, round 5 (branch fix/rpia-continuous-quality-improvement, HEAD 73ea60c)
-Command (offline): PYTHONPATH=src python -m pytest -q -m "not integration" -p no:cacheprovider
-
-================ 414 passed, 1 deselected, 1 xfailed in 43.20s =================
-
-Command (integration): PYTHONPATH=src python -m pytest -q -m integration -p no:cacheprovider
-
-====================== 1 passed, 415 deselected in 5.03s =======================

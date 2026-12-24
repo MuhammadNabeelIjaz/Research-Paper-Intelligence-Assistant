@@ -1,4 +1,4 @@
-"""Run the frozen round-5 cases (docs/evaluation/08_Fresh_Evaluation_Round5/cases_frozen.csv) once.
+"""Run the frozen round-5 cases (docs/evaluation/datasets/cases_frozen_round5.csv) once.
 
 Per case: /search (retrieval, paper level, top 5), /qa (answer, sufficiency flag, citations), and the automatic
 citation verbatim check on the full excerpt. Automated outcome only; the human verdict is always 'NOT MEASURED'.
@@ -18,7 +18,7 @@ from eval_common import build_client, upload_library  # noqa: E402
 from run_citation_check import load_reference  # noqa: E402
 from verify_citations import check_excerpt  # noqa: E402
 
-CASES = Path(__file__).resolve().parents[1] / "docs/evaluation/08_Fresh_Evaluation_Round5/cases_frozen.csv"
+CASES = Path(__file__).resolve().parents[1] / "docs/evaluation/datasets/cases_frozen_round5.csv"
 HUMAN = "NOT MEASURED - human-verified ground truth required"
 
 

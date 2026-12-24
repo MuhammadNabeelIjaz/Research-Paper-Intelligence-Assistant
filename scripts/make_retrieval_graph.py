@@ -14,7 +14,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[1] / "docs" / "evaluation" / "02_Retrieval_Evaluation"
+ROOT = Path(__file__).resolve().parents[1] / "docs" / "evaluation" / "results" / "retrieval"
 SOURCES = [
     ("Round 1 (recorded)", ROOT / "retrieval_metrics_round1_recorded.json"),
     ("Live, local ONNX", ROOT / "retrieval_live_local_onnx_metrics.json"),
