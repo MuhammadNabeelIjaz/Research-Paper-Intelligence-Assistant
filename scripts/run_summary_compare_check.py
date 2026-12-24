@@ -40,6 +40,7 @@ def main(pdf_dir: str, work_dir: str, out_dir: str, provider: str) -> None:
     reference = load_reference(pdf_root)
 
     summary_rows, cite_rows = [], []
+    comparison_audit: list[dict] = []
     for number in sorted(doc_of, key=int):
         response = client.post(f"/summaries/{doc_of[number]}")
         response.raise_for_status()
@@ -55,7 +56,7 @@ def main(pdf_dir: str, work_dir: str, out_dir: str, provider: str) -> None:
                 checks.append(check)
                 cite_rows.append({"context": f"summary paper {number}", "field": field, "paper": number,
                                   "page_start": c["page_start"], "page_end": c["page_end"],
-                                  "excerpt": c["excerpt"].replace("\n", " ")[:300], "check": check})
+                                  "excerpt": c["excerpt"].replace("\n", " ")[:300], "excerpt_full": c["excerpt"].replace("\n", " "), "check": check})
             summary_rows.append({"context": f"summary paper {number}", "field": field,
                                  "status": "placeholder" if placeholder else ("filled" if value.strip() else "empty"),
                                  "citations": len(cites),
@@ -66,6 +67,13 @@ def main(pdf_dir: str, work_dir: str, out_dir: str, provider: str) -> None:
         response = client.post("/compare", json={"document_ids": ids})
         response.raise_for_status()
         body = response.json()
+        # Verify the selection: every row must carry a value for each requested paper, and no other paper.
+        comparison_audit.append({
+            "comparison": label, "papers_requested": len(numbers),
+            "rows": len(body["rows"]),
+            "rows_covering_exactly_requested_papers": sum(
+                set(row["values_by_paper"].keys()) == set(ids) for row in body["rows"]),
+        })
         for row in body["rows"]:
             for doc_id, number in zip(ids, numbers):
                 value = row["values_by_paper"].get(doc_id, "")
@@ -75,7 +83,7 @@ def main(pdf_dir: str, work_dir: str, out_dir: str, provider: str) -> None:
                     check = check_excerpt(c["excerpt"], pages, reference.get(number, {}))
                     cite_rows.append({"context": f"compare {label}", "field": row["dimension"], "paper": number,
                                       "page_start": c["page_start"], "page_end": c["page_end"],
-                                      "excerpt": c["excerpt"].replace("\n", " ")[:300], "check": check})
+                                      "excerpt": c["excerpt"].replace("\n", " ")[:300], "excerpt_full": c["excerpt"].replace("\n", " "), "check": check})
                 summary_rows.append({"context": f"compare {label}", "field": f"{row['dimension']} (paper {number})",
                                      "status": "placeholder" if value.strip() in ("", "Not specified") else "filled",
                                      "citations": len(cites),
@@ -94,6 +102,7 @@ def main(pdf_dir: str, work_dir: str, out_dir: str, provider: str) -> None:
         "empty": sum(r["status"] == "empty" for r in summary_rows),
         "citations_checked": len(cite_rows),
         "citation_checks": dict(Counter(r["check"] for r in cite_rows)),
+        "comparison_selection_audit": comparison_audit,
     }
     (out / "summary_compare_summary.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     print(json.dumps(result, indent=2))

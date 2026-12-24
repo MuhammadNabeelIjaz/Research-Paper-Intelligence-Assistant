@@ -53,6 +53,13 @@ def contains_fragment(haystack: list[str], needle: list[str]) -> bool:
         return False
     if len(needle) == 1:
         return any(tok.startswith(needle[0]) for tok in haystack) and len(needle[0]) >= 3
+    if len(needle) >= MIN_TOKENS and len(needle[0]) >= 4:
+        # Leading cut: the excerpt starts mid-word ("cation dataset" for "classification dataset"). The first
+        # token must be a suffix of the page word and the rest of the fragment must match exactly.
+        rest = needle[1:]
+        for i in range(len(haystack) - len(rest)):
+            if haystack[i + 1:i + 1 + len(rest)] == rest and haystack[i].endswith(needle[0]):
+                return True
     head, tail = needle[:-1], needle[-1]
     # The head must match exactly (at least MIN_TOKENS - 1 tokens, since fragments are that long). A final
     # token cut to one or two letters is a truncation at the excerpt's character limit, so any prefix is accepted.

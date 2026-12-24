@@ -69,3 +69,16 @@ def test_truncated_final_word_with_mismatched_head_is_still_rejected() -> None:
 def test_mismatch_in_a_non_final_word_is_still_rejected() -> None:
     excerpt = "...Masked language models choose twenty percent of the token positions at random for prediction..."
     assert verify.check_excerpt(excerpt, [2], {1: PAGE_ONE, 2: PAGE_TWO}) != "exact on cited page"
+
+
+def test_excerpt_starting_mid_word_is_matched() -> None:
+    # The excerpt begins with the end of a word ("cation" for "classification"); the rest matches exactly.
+    page = "We evaluate on the ImageNet classification dataset that consists of one thousand classes."
+    excerpt = "cation dataset that consists of one thousand classes"
+    assert verify.check_excerpt(excerpt, [1], {1: page}) == "exact on cited page"
+
+
+def test_wrong_leading_suffix_is_rejected() -> None:
+    page = "We evaluate on the ImageNet classification dataset that consists of one thousand classes."
+    excerpt = "bation dataset that consists of one thousand classes"
+    assert verify.check_excerpt(excerpt, [1], {1: page}) != "exact on cited page"

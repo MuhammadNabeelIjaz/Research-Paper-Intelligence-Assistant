@@ -1,0 +1,31 @@
+{
+  "fields_checked": 96,
+  "placeholder": 5,
+  "filled": 91,
+  "empty": 0,
+  "citations_checked": 91,
+  "citation_checks": {
+    "exact on cited page": 89,
+    "not verbatim": 2
+  },
+  "comparison_selection_audit": [
+    {
+      "comparison": "BERT vs RAG survey",
+      "papers_requested": 2,
+      "rows": 6,
+      "rows_covering_exactly_requested_papers": 6
+    },
+    {
+      "comparison": "Cardiovascular vs pneumonia",
+      "papers_requested": 2,
+      "rows": 6,
+      "rows_covering_exactly_requested_papers": 6
+    },
+    {
+      "comparison": "Adam vs ResNet",
+      "papers_requested": 2,
+      "rows": 6,
+      "rows_covering_exactly_requested_papers": 6
+    }
+  ]
+}
