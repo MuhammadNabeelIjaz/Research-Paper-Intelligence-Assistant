@@ -1,0 +1,28 @@
+file,page,flag_round4,what_is_on_page_(viewed_as_image),text_order_judgement,classification,evidence_note
+01_Adam_Optimizer.pdf,3,yes,single-column body text with display equations,body order correct; equations are inline glyph text,false_positive_geometry,page image viewed; no side-by-side body text
+01_Adam_Optimizer.pdf,4,yes,single-column text with theorem and equations,body order correct,false_positive_geometry,page image viewed
+01_Adam_Optimizer.pdf,5,yes,single-column text with a bulleted paragraph and figure reference,body order correct,false_positive_geometry,page image viewed
+01_Adam_Optimizer.pdf,6,yes,two-panel figure (MNIST and IMDB) above single-column text,figure axis labels may appear among body text; body order correct,figure_row_above_body,page image viewed
+01_Adam_Optimizer.pdf,7,yes,three-panel figure row above single-column text,figure labels mixed with body risk,figure_row_above_body,page image viewed
+01_Adam_Optimizer.pdf,9,yes,algorithm box (AdaMax) with equations,algorithm lines are in box order,false_positive_geometry,page image viewed
+01_Adam_Optimizer.pdf,12,yes,appendix proof with equations and lemma,body order correct; equation glyphs,false_positive_geometry,page image viewed
+01_Adam_Optimizer.pdf,13,yes,appendix proof with equations,body order correct; equation glyphs,false_positive_geometry,page image viewed
+01_Adam_Optimizer.pdf,14,yes,appendix proof with long equations,body order correct; equation glyphs,false_positive_geometry,page image viewed
+01_Adam_Optimizer.pdf,15,yes,appendix proof tail with equations,body order correct; equation glyphs,false_positive_geometry,page image viewed
+03_BERT.pdf,5,yes,full-width input-representation figure above two-column text,body two-column order correct,figure_row_above_body,page image viewed
+04_Lost_in_the_Middle.pdf,4,yes,two side-by-side prompt boxes (Figures 3 and 4) above two-column text,captions and body in column order,figure_row_above_body,page image viewed
+04_Lost_in_the_Middle.pdf,5,yes,key-value and prompt figure row above two-column text,figure labels mixed risk; body correct,figure_row_above_body,page image viewed
+04_Lost_in_the_Middle.pdf,6,yes,key-value prompt figure above two-column text,body correct,figure_row_above_body,page image viewed
+04_Lost_in_the_Middle.pdf,7,yes,three-panel figure row above two-column text,figure labels mixed risk; body correct,figure_row_above_body,page image viewed
+04_Lost_in_the_Middle.pdf,8,yes,three-panel figure row above two-column text,figure labels mixed risk; body correct,figure_row_above_body,page image viewed
+05_Deep_Residual_Learning.pdf,5,yes,full-width architecture table above two-column text,table rows in order; body correct,full_width_table_above_body,page image viewed
+05_Deep_Residual_Learning.pdf,8,yes,three-panel figure row and a full-width table above two-column text,figure labels mixed risk,figure_row_above_body,page image viewed
+06_Retrieval_Augmented_Generation.pdf,3,yes,single-column text with equations,body order correct,false_positive_geometry,page image viewed
+06_Retrieval_Augmented_Generation.pdf,7,yes,figure with document examples above single-column text,body correct,figure_row_above_body,page image viewed
+06_Retrieval_Augmented_Generation.pdf,8,yes,two side-by-side tables (Tables 4 and 5) above a full-width table,rows of Table 4 and Table 5 are merged line by line (text shows 'BART better ... Gold'),SIDE_BY_SIDE_TABLE_MERGED_DEFECT,text extracted with the project's reading-order function
+07_RAG_Survey.pdf,15,yes,full-width summary table above two-column text,table rows and body correct,full_width_table_above_body,page image viewed
+08_SWE_bench.pdf,2,yes,two-column body text with a full-width figure of stages,body correct,figure_row_above_body,page image viewed
+08_SWE_bench.pdf,5,yes,two side-by-side tables (Tables 2 and 3) with captions,rows of Table 2 and Table 3 merged line by line (text shows 'Claude 2 1.96 1.87 1.22 Avg. 29.58 44.41 51.06'),SIDE_BY_SIDE_TABLE_MERGED_DEFECT,text extracted with the project's reading-order function
+08_SWE_bench.pdf,6,yes,full-width Table 5 and a bar chart above two-column text,table and chart rows in order; body correct,full_width_table_above_body,page image viewed
+08_SWE_bench.pdf,7,yes,Figure 5 (left) beside the Table 6 caption (right) above two-column text,chart tick labels and legend (Status; Resolved; Applied) share extracted lines with the Table 6 caption,FIGURE_CAPTION_INTERLEAVE_MINOR,text extracted with the project reading-order function
+08_SWE_bench.pdf,8,yes,full-width four-panel example figure above single-column text,body order correct,figure_row_above_body,page image viewed
