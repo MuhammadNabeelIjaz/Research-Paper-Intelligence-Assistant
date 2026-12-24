@@ -551,3 +551,29 @@ Item 3 has the widest impact and changes stored text, so measure items 5 to 7 ag
 ### Needed from the owner
 
 Submission deadline, time available, and whether an LLM API key is available.
+
+## Round 3: real research papers (branch fix/rpia-continuous-quality-improvement)
+
+Inputs: the ten PDFs in `RPIA_REAL_RESEARCH_PAPERS.zip` (page counts match `PAPER_CATALOG.csv`; titles 10/10 match, years 8/10, see `docs/evaluation/02_Retrieval_Evaluation/metadata_vs_catalog_current.csv`).
+
+Measured here (scripts in `scripts/`, outputs in `docs/evaluation/`):
+
+| Check | Result | Status |
+|---|---|---|
+| BERT p.1 column order | Fixed; BERT abstract now reads column by column. Regression test fails on the previous code. | Measured |
+| RAG survey p.1 column order | Correct before and after; narrow-gutter (~12pt) case handled | Measured |
+| Column-path report, all 10 papers | 27 pages still flagged by a geometry heuristic. Spot checks: figure-box pages read figure by figure; Adam p.3 (equations) garbles overlapping glyphs | Measured; flags are not proof of order |
+| Title inference | RAG survey and Lost in the Middle titles now keep word spaces | Measured (regression tests) |
+| Retrieval, local ONNX provider, 13 round-1 questions | Library Hit@5 0.923, MRR 0.885, Recall@5 0.846, nDCG@5 0.846. Scoped Hit@5 1.000, MRR 1.000, nDCG@5 0.970. These equal the round-1 recorded figures | Measured; gold labels are round-1 owner labels, not human-verified |
+| Retrieval, hash provider (keyless) | Library Hit@5 0.923, MRR 0.744; scoped Hit@5 1.000 | Measured |
+| Answers (`/qa`, extractive), 13 questions | Keyword presence on 5 questions with concrete values: 2 of 5 contain every value; gold papers cited for 10 of 13 | Measured; presence checks only, no human judgement |
+| Answer correctness, completeness, faithfulness, citation correctness | Not established | Unverified: no human-verified judgements |
+| Summary accuracy/coverage, comparison accuracy | Not established | Unverified: no human-verified judgements |
+| Holdout (16 questions) | Not run: the questions concern the "Attention Is All You Need" paper, which is not in the supplied corpus | Not run |
+
+Local embedding model: the Hugging Face and Chroma S3 hosts are blocked in this sandbox. The all-MiniLM-L6-v2 ONNX model and tokenizer were taken from the npm package `@maycombhq/embed-model` (a Xenova fp32 export whose pinned hashes name the upstream commit) and placed in Chroma's cache path. The four files Chroma only checks for existence (`config.json`, `special_tokens_map.json`, `tokenizer_config.json`, `vocab.txt`) are empty placeholders; the inference code reads only `model.onnx` and `tokenizer.json`. The upstream archive hash could not be checked here, so the weights are third-party-sourced and this is recorded as a limit.
+
+Known limits found this round, not fixed:
+- Retrieval misses for Q1, Q5 and Q7 in the QA check: the expected values exist in the extracted text (Adam's epsilon is written with a Unicode minus, so the keyword check also needs normalising), so the cause is passage selection, not extraction. Tuning on this development set would need a separate holdout first.
+- Extractive answers are passage dumps, not synthesised answers; this is by design when no language model is configured.
+- Years differ from the catalogue for Adam (ICLR 2015 against arXiv 2014) and SWE-bench (ICLR 2024 against arXiv 2023): a convention difference.
