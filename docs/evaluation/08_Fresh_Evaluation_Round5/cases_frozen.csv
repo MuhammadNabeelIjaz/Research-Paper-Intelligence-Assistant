@@ -1,0 +1,21 @@
+case_id,category,question,gold_papers,gold_page,keyword,label_basis
+F01,answerable_single,What percentage of token positions does BERT choose for masked prediction?,3,4,15%,paper 03 p.4 'we mask 15% of all WordPiece tokens'
+F02,answerable_single,What vocabulary size do BERT's WordPiece embeddings use?,3,4,30,000,paper 03 p.4 '30,000 token vocabulary'
+F03,answerable_single,How many parameters does BERT-Large contain?,3,8,340M,paper 03 p.8 'BERTLARGE contains 340M parameters'
+F04,answerable_single,What top-5 error does the ResNet ensemble achieve on the ImageNet test set?,5,7,3.57,paper 05 p.7 '3.57% top-5 error on the test set'
+F05,answerable_single,How many task instances does SWE-bench comprise?,8,1,2294,paper 08 p.1 'consisting of 2,294 software engineering problems'
+F06,answerable_single,What share of issues does Claude 2 resolve with BM25 retrieval in SWE-bench?,8,1,1.96,paper 08 p.1 'Claude 2 ... 1.96% of the issues'
+F07,answerable_single,What closed-book accuracy does GPT-3.5-Turbo reach on the multi-document QA task in the Lost in the Middle paper?,4,2,56.1,paper 04 p.2 'closed-book setting; 56.1%'
+F08,answerable_single,How many incident cardiovascular events occurred in the cohort?,9,5,24970,paper 09 p.5 '24,970 incident cases (6.6%)'
+F09,answerable_single,What default settings does the AdaMax variant recommend for the tested problems?,1,9,0.002,paper 01 p.9 'alpha = 0.002, beta1 = 0.9 and beta2 = 0.999'
+F10,answerable_single,What minibatch size is used for the multilayer network experiment in the Adam paper?,1,6,128,paper 01 p.6 'minibatch size of 128'
+F11,answerable_single,Which Wikipedia resource does RAG use as its non-parametric knowledge source?,6,4,Wikipedia dump,paper 06 p.4 'a single Wikipedia dump for our non-parametric knowledge source'
+F12,multi_paper,Compare the datasets used in the cardiovascular risk study and the pneumonia study.,9 10,,,both papers must be cited; labels from the two papers' data sections
+F13,multi_paper,Compare the retrieval component of the RAG paper with the retrieval approaches described in the RAG survey.,6 7,,,both papers must be cited
+F14,unanswerable,What carbon footprint did the SWE-bench evaluation report?,,,,term absent from all ten papers
+F15,unanswerable,Which Spanish hospitals provided the pneumonia validation data?,,,,term absent from all ten papers
+F16,unanswerable,What CIFAR-100 accuracy did the ResNet paper report?,,,,term absent from all ten papers
+F17,unanswerable,How many attention heads does the Lost in the Middle model use?,,,,attention heads appear in BERT (paper 03) but not in paper 04
+F18,unanswerable,Which optimizer did the cardiovascular study use for its neural network?,,,,optimizer appears in papers 01 and 02 but not in 09 or 10
+F19,unanswerable,What dropout rate did the RAG survey use when fine-tuning its generator?,,,,dropout appears in other papers but not in paper 07
+F20,unanswerable,Which GPU did the pneumonia study train its model on?,,,,GPU appears in papers 01-06 but not in 10
