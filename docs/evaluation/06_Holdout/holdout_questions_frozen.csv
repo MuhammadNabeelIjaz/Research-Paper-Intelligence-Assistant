@@ -1,0 +1,17 @@
+id,kind,question,gold_papers,expected_fact_keyword,basis_of_label
+H01,answerable,What objective does BERT use to pre-train its representations?,3,masked language,paper 03 text contains "masked language model" and "next sentence" objectives
+H02,answerable,What shortcut connection does each residual block add to its stacked layers?,5,identity,paper 05 text describes identity shortcut connections
+H03,answerable,How many hours did SWE-Llama 13b take to train, and on how many GPUs?,8,47 hours,paper 08 text states "trained in 47 hours on 8 NVIDIA A100s"
+H04,answerable,Which R package was used for model fitting in the cardiovascular study?,9,caret,paper 09 text names the caret package
+H05,answerable,Which GPU models were listed for the deep learning experiments in the tree-based benchmark?,2,Quadro RTX 6000,paper 02 text lists NVIDIA Quadro RTX 6000 and other GPUs
+H06,answerable,What bias correction does Adam apply to its moment estimates?,1,bias,paper 01 text describes bias-correction of the moment estimates
+H07,answerable,What three RAG paradigms does the survey describe?,7,modular,paper 07 text names naive; advanced and modular RAG
+H08,answerable,What vocabulary size does BERT's WordPiece tokeniser use?,3,30,paper 03 text states a 30,000-token vocabulary
+H09,unanswerable,What inference latency in milliseconds did the RAG survey report for its modular pipeline?,,millisecond,no paper reports milliseconds; "latency" appears only in general discussion
+H10,unanswerable,What F1 score did the cardiovascular model achieve on its external validation set?,,F1,paper 09 and 10 contain no F1 score; F1 appears only in other papers
+H11,unanswerable,Which TPU generation was used to train the Lost in the Middle models?,,TPU,TPU appears only in paper 03 (BERT); paper 04 does not mention it
+H12,unanswerable,What weight decay coefficient did the Lost in the Middle experiments use?,,weight decay,weight decay appears in other papers but not in paper 04
+H13,unanswerable,What MMLU accuracy did the Lost in the Middle paper report?,,MMLU,MMLU appears only in paper 07
+H14,unanswerable,What dropout rate did the Lost in the Middle authors apply?,,dropout,dropout appears in other papers but not in paper 04
+H15,unanswerable,What bias correction does the cardiovascular study apply?,,bias correction,bias correction appears only in paper 01 (Adam)
+H16,unanswerable,Which R package did the pneumonia study use for model fitting?,,caret,caret appears only in paper 09 (cardiovascular); paper 10 names no R package
