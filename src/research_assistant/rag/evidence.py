@@ -43,6 +43,16 @@ GENERIC_TERMS = frozenset(
 )
 
 
+_SPELLING_RE = re.compile(r"(isation|ise|iser|ising|ised|ises)$")
+
+
+def _normalise_spelling(t: str) -> str:
+    """Map British -is- spellings to the -iz- forms (tokeniser/tokenizer, normalise/normalize). Applied to question and paper tokens alike."""
+    if len(t) > 5 and _SPELLING_RE.search(t):
+        return _SPELLING_RE.sub(lambda m: {"isation": "ization", "ise": "ize", "iser": "izer", "ising": "izing", "ised": "ized", "ises": "izes"}[m.group(1)], t)
+    return t
+
+
 def stem(token: str) -> str:
     """A light suffix stripper applied identically to question and paper text.
 
@@ -50,7 +60,7 @@ def stem(token: str) -> str:
     stem (the old rule turned ``assess`` into ``asses``). A trailing ``e`` is dropped so that ``propose``,
     ``proposed`` and ``proposes`` meet at one stem.
     """
-    t = token.lower()
+    t = _normalise_spelling(token.lower())
     if len(t) > 6 and t.endswith("ing"):
         base = t[:-3]
     elif len(t) > 4 and t.endswith(("ies", "ied")):
@@ -149,6 +159,8 @@ def assess_question_evidence(
         return EvidenceAssessment(True, "no vocabulary check applied", None)
     missing = tuple(t for t in terms if t not in corpus_vocab)
     frac = len(missing) / len(terms)
+    # Round 6 tried "any absent term refuses": it over-refuses paraphrase verbs (e.g. "change" in a question
+    # answerable from "lowers"/"raised"), so the original threshold is kept. See the xfail in tests/test_absent_term_gate.py.
     if missing and (len(missing) >= 2 or frac >= ABSENT_TERM_FRACTION):
         return EvidenceAssessment(
             False,
