@@ -48,13 +48,19 @@ def load_inputs() -> dict:
     }
     qa = read_csv(EVAL / "03_Answer_Evaluation/qa_answers_unanswerable_and_dev_round3.csv")
     keyword = read_csv(EVAL / "03_Answer_Evaluation/qa_live_local_extractive_keyword_check.csv")
-    cit = read_csv(EVAL / "04_Citation_Evaluation/citation_checks_real_papers_round3.csv")
-    sc_cit = read_csv(EVAL / "05_Summary_and_Comparison_Evaluation/summary_and_comparison_citation_checks_round3.csv")
-    sc_fields = read_csv(EVAL / "05_Summary_and_Comparison_Evaluation/summary_and_comparison_fields_round3.csv")
+    # Round 3 is kept as the record before the checker change; round 4 is current (see TESTING_AND_EVALUATION.md).
+    cit_r3 = read_csv(EVAL / "04_Citation_Evaluation/citation_checks_real_papers_round3.csv")
+    cit = read_csv(EVAL / "04_Citation_Evaluation/citation_checks_real_papers_round4.csv")
+    sc_cit_r3 = read_csv(EVAL / "05_Summary_and_Comparison_Evaluation/summary_and_comparison_citation_checks_round3.csv")
+    sc_cit = read_csv(EVAL / "05_Summary_and_Comparison_Evaluation/summary_and_comparison_citation_checks_round4.csv")
+    sc_fields = read_csv(EVAL / "05_Summary_and_Comparison_Evaluation/summary_and_comparison_fields_round4.csv")
+    holdout = json.loads((EVAL / "06_Holdout/holdout_summary_baseline_round4.json").read_text(encoding="utf-8"))
+    sc_selection = json.loads((EVAL / "05_Summary_and_Comparison_Evaluation/summary_and_comparison_round4.json").read_text(encoding="utf-8"))["comparison_selection_audit"]
     before = column_counts(EVAL / "04_Citation_Evaluation/column_order_report_before_fix.csv")
     after = column_counts(EVAL / "04_Citation_Evaluation/column_order_report_fixed.csv")
-    tests = (EVAL / "test_results_round3.txt").read_text(encoding="utf-8")
-    return {"metrics": metrics, "qa": qa, "keyword": keyword, "cit": cit, "sc_cit": sc_cit, "sc_fields": sc_fields,
+    tests = (EVAL / "test_results_round4.txt").read_text(encoding="utf-8")
+    return {"metrics": metrics, "qa": qa, "keyword": keyword, "cit": cit, "cit_r3": cit_r3, "sc_cit": sc_cit,
+            "sc_cit_r3": sc_cit_r3, "sc_fields": sc_fields, "holdout": holdout, "sc_selection": sc_selection,
             "before": before, "after": after, "tests": tests}
 
 
@@ -72,7 +78,9 @@ def derived(data: dict) -> dict:
         "refused": sum(r["has_sufficient_evidence"] == "False" for r in unans),
         "unans_n": len(unans),
         "qa_cit": citation_counts(data["cit"], "check"),
+        "qa_cit_r3": citation_counts(data["cit_r3"], "check"),
         "sc_cit": citation_counts(data["sc_cit"], "check"),
+        "sc_cit_r3": citation_counts(data["sc_cit_r3"], "check"),
         "fields": citation_counts(data["sc_fields"], "status"),
         "tests_offline": next((l.strip("= ").strip() for l in data["tests"].splitlines() if "passed" in l and "Integration" not in l and "=" in l), ""),
     }
@@ -118,7 +126,8 @@ def stacked(ax, labels_counts: list[tuple[str, Counter]], title: str) -> None:
 def draw_all(data: dict, d: dict) -> None:
     # 15: citation verbatim check
     fig, ax = plt.subplots(figsize=(9, 4.2))
-    stacked(ax, [("Question answers (/qa)", d["qa_cit"]), ("Summaries and comparisons", d["sc_cit"])],
+    stacked(ax, [("QA, round 3 (old checker)", d["qa_cit_r3"]), ("QA, round 4 (current)", d["qa_cit"]),
+                 ("Summary/compare, round 3", d["sc_cit_r3"]), ("Summary/compare, round 4", d["sc_cit"])],
             "Automatic verbatim check of citation excerpts against the cited PDF page")
     fig.text(0.01, 0.01, "Method: fragments of each excerpt are matched token-for-token to the cited page. "
              "Not a judgement of whether the cited text supports the claim (human judgement required).", fontsize=7)
@@ -182,9 +191,9 @@ def draw_all(data: dict, d: dict) -> None:
     # 00: consolidated dashboard
     fig = plt.figure(figsize=(16, 13))
     gs = fig.add_gridspec(3, 3, hspace=0.55, wspace=0.28, top=0.86, bottom=0.05, left=0.14, right=0.97)
-    fig.suptitle("RPIA consolidated evaluation dashboard - round 3 (24 Dec 2026)\n"
-                 "Branch fix/rpia-continuous-quality-improvement. All measured results are on development questions; "
-                 "no independent holdout was run.", fontsize=12, y=0.965)
+    fig.suptitle("RPIA consolidated evaluation dashboard - round 4 (24 Dec 2026)\n"
+                 "Branch fix/rpia-continuous-quality-improvement. Measured on development questions, plus one run of a "
+                 "frozen 16-question holdout (now spent).", fontsize=12, y=0.965)
 
     ax = fig.add_subplot(gs[0, 0])
     chart_retrieval(ax, data["metrics"], "library", "Retrieval, library search (13 dev questions)")
@@ -199,10 +208,16 @@ def draw_all(data: dict, d: dict) -> None:
     ax.text(0, 0.66, f"Unanswerable refused: {d['refused']}/{d['unans_n']}", fontsize=9)
     ax.text(0, 0.48, "Answer correctness: " + NOT_MEASURED, fontsize=8, color="#b71c1c", wrap=True)
     ax.text(0, 0.34, "Answer completeness and faithfulness: " + NOT_MEASURED, fontsize=8, color="#b71c1c", wrap=True)
+    h = data["holdout"]
+    ax.text(0, 0.16, "Holdout, run once (spent): answerable sufficient {}/{}, gold paper cited {}/{}, keyword {}/{}; "
+            "unanswerable refused {}/{}".format(h["answerable_sufficient"], h["answerable_total"],
+            h["answerable_gold_paper_cited"], h["answerable_total"], h["answerable_keyword_present"], h["answerable_total"],
+            h["unanswerable_refused"], h["unanswerable_total"]), fontsize=7.5, wrap=True)
 
     ax = fig.add_subplot(gs[1, 0:2])
-    stacked(ax, [("Question answers (/qa)", d["qa_cit"]), ("Summaries and comparisons", d["sc_cit"])],
-            "Citation verbatim check (automatic: excerpt text vs cited PDF page)")
+    stacked(ax, [("QA r3", d["qa_cit_r3"]), ("QA r4", d["qa_cit"]),
+                 ("Summary r3", d["sc_cit_r3"]), ("Summary r4", d["sc_cit"])],
+            "Citation verbatim check (automatic; r3 = before checker fix)")
     ax = fig.add_subplot(gs[1, 2])
     ax.axis("off")
     ax.set_title("Citation and summary accuracy", fontsize=9, loc="left")
@@ -212,8 +227,11 @@ def draw_all(data: dict, d: dict) -> None:
     ax.text(0, 0.48, NOT_MEASURED, fontsize=8, color="#b71c1c", wrap=True)
     ax.text(0, 0.32, "Comparison accuracy: ", fontsize=8)
     ax.text(0, 0.24, NOT_MEASURED, fontsize=8, color="#b71c1c")
-    ax.text(0, 0.08, "Structure only: fields filled {}, placeholder {}, empty {}".format(
+    ax.text(0, 0.16, "Structure only: fields filled {}, placeholder {}, empty {}".format(
         d["fields"].get("filled", 0), d["fields"].get("placeholder", 0), d["fields"].get("empty", 0)), fontsize=8)
+    ax.text(0, 0.02, "Comparison rows covering exactly the requested papers: {}/{}".format(
+        sum(a["rows_covering_exactly_requested_papers"] for a in data["sc_selection"]),
+        sum(a["rows"] for a in data["sc_selection"])), fontsize=8)
 
     ax = fig.add_subplot(gs[2, 0])
     before_flag, after_flag = data["before"][1], data["after"][1]
@@ -236,9 +254,9 @@ def draw_all(data: dict, d: dict) -> None:
     lines = [
         "Human-judged answer correctness: " + NOT_MEASURED,
         "Retrieval relevance (human): " + NOT_MEASURED,
-        "Independent holdout (16 questions): not run; the Attention paper is not in the corpus",
-        "Unanswerable: 2 of 4 answered with sufficient-evidence flag (defect)",
-        "Missing spaces and mid-page reading order in some pages: documented",
+        "Holdout labels are text-search checks, not human judgement; the holdout is spent (one run)",
+        "Unanswerable dev U1, U2 and holdout H09, H11, H12, H14 still get sufficient-evidence answers (defect)",
+        "Missing space 'contains24,970' and title/abstract interleaving on paper 09 p.1 (defect)",
     ]
     for i, text in enumerate(lines):
         ax.text(0, 0.92 - i * 0.19, text, fontsize=7.5, wrap=True,

@@ -1,6 +1,6 @@
 # Research Paper Intelligence Assistant (RPIA)
 
-> **Round 3 evaluation:** see [consolidated dashboard](docs/evaluation/graphs/00_Consolidated_Evaluation_Dashboard.png) and the round-3 section of [testing and evaluation](docs/TESTING_AND_EVALUATION.md). Measured results are on development questions; there is no independent holdout, and answer correctness is not measured.
+> **Round 4 evaluation:** see the [consolidated dashboard](docs/evaluation/graphs/00_Consolidated_Evaluation_Dashboard.png) and the round-4 section of [testing and evaluation](docs/TESTING_AND_EVALUATION.md). Measured results are on development questions plus one run of a frozen 16-question holdout, which is now spent. Answer correctness and citation support are not measured (no human judgements).
 
 RPIA is a local research assistant for a personal library of academic papers. Upload PDFs, search them in natural
 language, ask questions answered from retrieved passages with page citations, generate structured summaries and

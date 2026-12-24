@@ -599,3 +599,67 @@ Defects confirmed on the real papers (not fixed):
 Corrected earlier claims: the round-1 "unanswerable refused 4 of 4" does not hold for this corpus and these questions (2 of 4). The first citation check (25 exact, 32 not verbatim) used a stricter rule that failed on fragment joins and mid-word cut-offs; the historical file is kept.
 
 Charts: `docs/evaluation/graphs/00_Consolidated_Evaluation_Dashboard.png` (all measured results and the unmeasured list) and `14`–`18`. Round-1 charts are in `graphs/round1_superseded/` with a README.
+
+## Round 4: defect work and a frozen holdout (same branch, 24 December 2026)
+
+Commits: `3ae24c9` (holdout frozen before tuning), `acb0c37` (citation checker, diagnosis tools), `5152318`
+(leading-cut rule, comparison audit, negative control, round-4 records). Round-3 files are unchanged; round-4
+files carry `round4` in their names. Offline suite: 413 passed, 1 deselected (`docs/evaluation/test_results_round4.txt`).
+
+### A. Unanswerable questions: investigated, not fixed
+
+- Root cause (measured): when every distinctive question term occurs somewhere in the library, `answer_question`
+  halves the hash threshold (`FULL_COVERAGE_SCORE_FACTOR`). Any loosely related passage then passes. U1 and U2 take that path.
+- Probe (`docs/evaluation/03_Answer_Evaluation/gate_probe_round4_term_coverage.csv`): the share of question terms in the
+  top-1 passage does not separate the unanswerable questions from answerable development questions (U1 0.67, U2 0.40;
+  D5 0.25, D9 0.50, D13 0.00). A coverage threshold strict enough for U1 would refuse about half of the answerable
+  development questions. No change was kept.
+- Holdout, one run, current gate: see below. Holdout is now **spent** and cannot be used to show a gate improvement.
+- Open: a gate that refuses U1, U2 and the holdout misses needs a fresh holdout written before the change.
+  The misses include answers from the wrong paper: H12 names "Lost in the Middle" but is answered from the ResNet paper.
+
+### Frozen holdout (`docs/evaluation/06_Holdout/`)
+
+16 questions (8 answerable, 8 unanswerable) written against the ten papers and frozen in commit `3ae24c9`. Labels come from
+case-sensitive text search, not human judgement. Run once, local ONNX, gate unchanged:
+
+| Measure (keyword presence and paper-level only) | Result |
+|---|---|
+| Answerable sufficient | 7 / 8 |
+| Gold paper cited (answerable) | 6 / 8 |
+| Keyword present (answerable) | 4 / 8 |
+| Unanswerable refused | 4 / 8 |
+
+Wrongly answered unanswerable questions: H09 (latency in milliseconds), H11 (TPU, from BERT's text), H12 (weight decay,
+from ResNet), H14 (dropout, from other papers). Per-question rows: `holdout_results_baseline_round4.csv`.
+
+### B. Citation quality: checker limits fixed, real defects isolated
+
+- The checker rejected a cut-off final word shorter than three letters ("b" for "by") and a word cut at the start of an
+  excerpt ("cation" for "classification"). Two rules were added; each has tests, and the one-letter test fails on the previous checker.
+- Negative control (`scripts/checker_negative_control.py`): one interior word corrupted, or the excerpt checked against a
+  different paper. Accepted as exact: 0 of 57 (QA) and 0 of 91 (summary and comparison).
+- Re-check of the round-3 QA citations on full excerpts (round-3 stored only 400 characters) reproduces 35 / 13 / 9 exactly.
+
+| Citations | Round 3 (old checker) exact / partly / not | Round 4 (current) exact / partly / not |
+|---|---|---|
+| Question answers (57) | 35 / 13 / 9 | 55 / 0 / 2 |
+| Summaries and comparisons (91) | 64 / 6 / 21 | 91 / 0 / 0 |
+
+- The two remaining QA failures are on paper 09 page 1: `contains24,970`, a missing space from the extractor.
+  Cause (measured): PyMuPDF's `text` mode, used by the fallback path, sometimes writes no separator between two lines
+  when the first has no trailing space. A line-preserving variant changes word content on 67 of 217 pages, so it was not adopted.
+- Paper 09 page 1 also interleaves title and abstract blocks, which affects the reading order of that page.
+- Human judgement of whether each cited text supports its claim is **not measured**.
+
+### D. Summaries and comparisons
+
+- Comparison selection: each of the three comparisons returns rows covering exactly the two requested papers (6 of 6 rows each).
+- Fields: 91 filled, 5 "Not found in paper", 0 empty. These are structure counts; they are not evidence of factual accuracy.
+- Factual accuracy and coverage remain **not measured — human-verified ground truth required**.
+
+### Not done in round 4
+
+- C: the 27 flagged pages were not inspected individually; the missing-space and paper 9 interleaving defects were
+  diagnosed but not fixed.
+- A: no gate change; a new holdout is needed before one can be judged.
