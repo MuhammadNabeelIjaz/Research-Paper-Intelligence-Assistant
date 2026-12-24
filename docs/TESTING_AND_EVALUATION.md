@@ -108,11 +108,11 @@ privately by the owner and are not in this package (for example `retrieval_relev
 
 ### Evidence files and graphs
 
-- [Retrieval by paper](evaluation/02_Retrieval_Evaluation/retrieval_paper_level.csv)
-- [Extracted metadata against catalogue](evaluation/02_Retrieval_Evaluation/metadata_vs_catalog.csv) (year differs for papers 01 and 08)
-- [Column interleave check](evaluation/04_Citation_Evaluation/column_interleave_check.csv)
-- [Response times](evaluation/response_times.csv)
-- [Graphs](evaluation/graphs/) and [application screenshots](evidence/screenshots/)
+- [Retrieval by paper](evaluation/results/retrieval/retrieval_paper_level.csv)
+- [Extracted metadata against catalogue](evaluation/results/retrieval/metadata_vs_catalog.csv) (year differs for papers 01 and 08)
+- [Column interleave check](evaluation/results/extraction/column_interleave_check.csv)
+- [Response times](evaluation/results/response_times.csv)
+- [Graphs](evidence/visualizations/) and [application screenshots](evidence/screenshots/)
 
 Graph 10 shows the 372/372 recorded at evaluation time. No training curves, RAGAS, recall or F1 are given: no model is
 trained, no LLM was run and passages are not exhaustively labelled.
@@ -341,7 +341,7 @@ answers, a language-model key. None of these is in the repository or the submitt
 were made by one AI reviewer, so they are not human-verified ground truth.
 
 What can be measured from the recorded round-1 outputs is retrieval at paper level. `scripts/evaluate_retrieval.py`
-computes these from `docs/evaluation/02_Retrieval_Evaluation/retrieval_paper_level.csv`. Its output is
+computes these from `docs/evaluation/results/retrieval/retrieval_paper_level.csv`. Its output is
 `retrieval_metrics_round1_recorded.json` beside the original CSV. The original file is unchanged. The unit tests in
 `tests/test_retrieval_metrics.py` check each formula by hand.
 
@@ -554,7 +554,7 @@ Submission deadline, time available, and whether an LLM API key is available.
 
 ## Round 3: real research papers (branch fix/rpia-continuous-quality-improvement)
 
-Inputs: the ten PDFs in `RPIA_REAL_RESEARCH_PAPERS.zip` (page counts match `PAPER_CATALOG.csv`; titles 10/10 match, years 8/10, see `docs/evaluation/02_Retrieval_Evaluation/metadata_vs_catalog_current.csv`).
+Inputs: the ten PDFs in `RPIA_REAL_RESEARCH_PAPERS.zip` (page counts match `PAPER_CATALOG.csv`; titles 10/10 match, years 8/10, see `docs/evaluation/results/retrieval/metadata_vs_catalog_current.csv`).
 
 Measured here (scripts in `scripts/`, outputs in `docs/evaluation/`):
 
@@ -598,19 +598,19 @@ Defects confirmed on the real papers (not fixed):
 
 Corrected earlier claims: the round-1 "unanswerable refused 4 of 4" does not hold for this corpus and these questions (2 of 4). The first citation check (25 exact, 32 not verbatim) used a stricter rule that failed on fragment joins and mid-word cut-offs; the historical file is kept.
 
-Charts: `docs/evaluation/graphs/00_Consolidated_Evaluation_Dashboard.png` (all measured results and the unmeasured list) and `14`–`18`. Round-1 charts are in `graphs/round1_superseded/` with a README.
+Charts: `docs/evidence/visualizations/00_Consolidated_Evaluation_Dashboard.png` (all measured results and the unmeasured list) and `14`–`18`. Round-1 charts are in `graphs/round1_superseded/` with a README.
 
 ## Round 4: defect work and a frozen holdout (same branch, 24 December 2026)
 
 Commits: `3ae24c9` (holdout frozen before tuning), `acb0c37` (citation checker, diagnosis tools), `5152318`
 (leading-cut rule, comparison audit, negative control, round-4 records). Round-3 files are unchanged; round-4
-files carry `round4` in their names. Offline suite: 413 passed, 1 deselected (`docs/evaluation/test_results_round4.txt`).
+files carry `round4` in their names. Offline suite: 413 passed, 1 deselected (`archive/test_results/test_results_round4.txt`).
 
 ### A. Unanswerable questions: investigated, not fixed
 
 - Root cause (measured): when every distinctive question term occurs somewhere in the library, `answer_question`
   halves the hash threshold (`FULL_COVERAGE_SCORE_FACTOR`). Any loosely related passage then passes. U1 and U2 take that path.
-- Probe (`docs/evaluation/03_Answer_Evaluation/gate_probe_round4_term_coverage.csv`): the share of question terms in the
+- Probe (`docs/evaluation/results/answers/gate_probe_round4_term_coverage.csv`): the share of question terms in the
   top-1 passage does not separate the unanswerable questions from answerable development questions (U1 0.67, U2 0.40;
   D5 0.25, D9 0.50, D13 0.00). A coverage threshold strict enough for U1 would refuse about half of the answerable
   development questions. No change was kept.
@@ -618,7 +618,7 @@ files carry `round4` in their names. Offline suite: 413 passed, 1 deselected (`d
 - Open: a gate that refuses U1, U2 and the holdout misses needs a fresh holdout written before the change.
   The misses include answers from the wrong paper: H12 names "Lost in the Middle" but is answered from the ResNet paper.
 
-### Frozen holdout (`docs/evaluation/06_Holdout/`)
+### Frozen holdout (`docs/evaluation/results/holdout/`)
 
 16 questions (8 answerable, 8 unanswerable) written against the ten papers and frozen in commit `3ae24c9`. Labels come from
 case-sensitive text search, not human judgement. Run once, local ONNX, gate unchanged:
@@ -663,3 +663,69 @@ from ResNet), H14 (dropout, from other papers). Per-question rows: `holdout_resu
 - C: the 27 flagged pages were not inspected individually; the missing-space and paper 9 interleaving defects were
   diagnosed but not fixed.
 - A: no gate change; a new holdout is needed before one can be judged.
+
+## Round 5: fresh evaluation, visualisation groups and submission decision (same branch, 24 December 2026)
+
+Round 5 ran a new, frozen question set once, verified the corpus, recaptured the application screenshots, rebuilt the
+charts from files, and wrote the submission decision in [`SUBMISSION_READINESS.md`](SUBMISSION_READINESS.md).
+**Recommendation: NOT READY TO SUBMIT.**
+
+### Corpus and inputs
+
+- The ten original PDFs are in the supplied archive. The copies used here match it byte-for-byte (SHA-256, 10 of 10).
+  Inventory with hashes, page counts and text yield: `docs/evaluation/datasets/corpus_inventory.csv` (217 pages, all
+  with text). The PDFs are not committed (`*.pdf` is git-ignored).
+- The assignment PDF is not available in this environment. Scope comes from the "Coverage of the project brief"
+  section of [`PROJECT_HISTORY.md`](PROJECT_HISTORY.md).
+
+### Automated tests
+
+| Run | Result |
+|---|---|
+| Offline (`-m "not integration"`) | 414 passed, 1 deselected, 1 xfailed (`tests/test_side_by_side_table_order.py`, strict) |
+| Integration (`-m integration`, real local ONNX model) | 1 passed |
+
+Recorded in `docs/evaluation/results/test_results_round5.txt` and rendered as
+`docs/evidence/screenshots/07_Test_Results.png` by `scripts/render_test_results.py`.
+
+### Fresh evaluation (20 cases, frozen before the single run)
+
+Cases are in `docs/evaluation/datasets/cases_frozen_round5.csv`; protocol in `docs/evaluation/reports/fresh_round5_protocol.md`;
+per-case results and failure categories in `docs/evaluation/results/fresh_round5/`.
+
+| Category | Automated outcome | Notes |
+|---|---|---|
+| Single-paper answerable (11) | 7 pass, 4 fail | Pass means the keyword was present, not that the answer is correct. Failures: passage selection (F02, F04, F07, F09). |
+| Multi-paper (2) | 0 pass, 2 fail | Gold paper missing from the top 5 (F12 paper 09, F13 paper 06). |
+| Unanswerable (7) | 4 refused, 3 answered | Answered: F15 (one absent term passes the 25% vocabulary rule), F16 (CIFAR-100 answered from CIFAR-10 text), F19 (dropout answered from unrelated text). |
+
+Citation verbatim check on this run: 58 exact on the cited page, 1 not verbatim. Human verdict: **not measured**.
+
+### Visualisation groups
+
+`scripts/make_visualization_groups.py` writes six group figures from the result files (nothing typed in except the
+status labels in group F): `docs/evidence/visualizations/A_pdf_processing.png`, `B_semantic_search.png`,
+`C_rag_qa.png`, `D_structured_summaries.png`, `E_multi_paper_comparison.png` and `F_tests_and_evaluation_status.png`.
+`scripts/make_evaluation_charts.py` regenerates the consolidated dashboard `00_Consolidated_Evaluation_Dashboard.png`
+and charts 15–18. Chart 14 comes from `scripts/make_retrieval_graph.py`.
+
+### Recorded discrepancy
+
+The round-4 summary JSON (`results/summaries/summary_and_comparison_round4.json`) records summary and comparison
+citation checks as 89 exact and 2 not verbatim (91 total). Its per-row CSV in the same folder records 91 exact,
+0 not verbatim (57 summary citations, 34 comparison citations). The JSON was not regenerated from the CSV in this round,
+and the CSV is treated as the row-level record. Regenerating the JSON from the CSV is a listed follow-up.
+
+### Changes to the evaluation layout
+
+Files were moved, not copied or deleted, and every move is listed in `docs/evaluation/MOVE_LOG.csv`:
+
+- Frozen inputs: `docs/evaluation/datasets/`. Measured outputs: `docs/evaluation/results/{retrieval,answers,citations,extraction,summaries,holdout,fresh_round5}/`.
+- Protocol notes: `docs/evaluation/reports/`. Superseded rounds 1–4 material: `archive/`, with an inventory.
+- Dashboards and charts: `docs/evidence/visualizations/`. Current screenshots: `docs/evidence/screenshots/`.
+
+### What round 5 does not establish
+
+- Answer correctness, completeness, faithfulness, citation support, summary accuracy and comparison accuracy: not measured.
+- Any improvement in the answer gate: none was made. The holdout remains spent.
+- Assignment brief compliance: not verified (brief not available).
