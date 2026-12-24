@@ -3,13 +3,14 @@
 Per case: /search (retrieval, paper level, top 5), /qa (answer, sufficiency flag, citations), and the automatic
 citation verbatim check on the full excerpt. Automated outcome only; the human verdict is always 'NOT MEASURED'.
 Keyword presence ignores commas and spaces on both sides ('24,970' matches '24970'). It is not answer correctness.
-Usage: python scripts/run_fresh_evaluation.py <pdf folder> <work folder> <out folder> [hash|local]
+Usage: python scripts/run_fresh_evaluation.py <pdf folder> <work folder> <out folder> <hash|local> [cases csv]
 """
 from __future__ import annotations
 
 import csv
 import json
 import sys
+import time
 from collections import Counter
 from pathlib import Path
 
@@ -26,11 +27,11 @@ def norm(text: str) -> str:
     return text.lower().replace(",", "").replace(" ", "")
 
 
-def main(pdf_dir: str, work_dir: str, out_dir: str, provider: str) -> None:
+def main(pdf_dir: str, work_dir: str, out_dir: str, provider: str, cases_csv: str = str(CASES)) -> None:
     client = build_client(Path(work_dir), provider)
     paper_of = upload_library(client, Path(pdf_dir))
     reference = load_reference(Path(pdf_dir))
-    cases = list(csv.reader(CASES.open(encoding="utf-8")))[1:]
+    cases = list(csv.reader(Path(cases_csv).open(encoding="utf-8")))[1:]
     rows = []
     for c in cases:
         case_id, category, question = c[0], c[1], c[2]
@@ -38,7 +39,9 @@ def main(pdf_dir: str, work_dir: str, out_dir: str, provider: str) -> None:
         keyword = c[5] if len(c) > 5 else ""
         hits = client.post("/search", json={"query": question, "top_k": 5}).json()["results"]
         retrieved = {paper_of.get(h["document_id"], "?") for h in hits}
+        started = time.perf_counter()
         qa = client.post("/qa", json={"question": question, "top_k": 5}).json()
+        seconds = time.perf_counter() - started
         answer = qa["answer"].replace("\n", " ")
         cited = sorted({paper_of.get(x["document_id"], "?") for x in qa["citations"]})
         checks = []
@@ -61,7 +64,7 @@ def main(pdf_dir: str, work_dir: str, out_dir: str, provider: str) -> None:
         rows.append({
             "case_id": case_id, "category": category, "question": question,
             "gold_papers": " ".join(sorted(gold)), "gold_retrieved_top5": bool(gold) and gold <= retrieved,
-            "sufficient": sufficient, "cited_papers": " ".join(cited), "gold_cited": gold_ok,
+            "sufficient": sufficient, "seconds": round(seconds, 3), "cited_papers": " ".join(cited), "gold_cited": gold_ok,
             "keyword": keyword, "keyword_present": kw_present, "automated_outcome": outcome,
             "citation_checks": " | ".join(checks), "human_verdict": HUMAN, "answer": answer[:600],
         })
@@ -84,4 +87,4 @@ def main(pdf_dir: str, work_dir: str, out_dir: str, provider: str) -> None:
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:5])
+    main(*sys.argv[1:6])
