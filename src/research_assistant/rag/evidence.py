@@ -9,6 +9,7 @@ limited to ``PROVIDER_MIN_SCORE``.
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 
@@ -169,6 +170,32 @@ def assess_question_evidence(
             missing,
         )
     return EvidenceAssessment(True, "terms present in the papers", round(1 - frac, 2), missing)
+
+
+# A letters-then-number identifier (CIFAR-100, GPT-3.5, ResNet152). content_terms drops bare numbers,
+# so "CIFAR-100" would otherwise be satisfied by "CIFAR-10" text.
+_IDENTIFIER_RE = re.compile(r"(?<![A-Za-z0-9])([A-Za-z]{2,})[-\u2010\u2011\u2013]?(\d+(?:\.\d+)?)(?![A-Za-z0-9])")
+
+
+_NOT_IDENTIFIERS = frozenset({"top", "hit", "recall", "precision", "table", "figure", "fig", "section", "page"})
+
+
+def missing_identifiers(question: str, texts: Iterable[str]) -> tuple[str, ...]:
+    """Identifiers named in the question that occur nowhere in the searched text (spacing/hyphen lenient)."""
+    wanted = {
+        m.group(0): re.compile(
+            rf"(?<![a-z]){re.escape(m.group(1).lower())}[\s\-\u2010\u2011\u2013_]*{re.escape(m.group(2))}(?!\d)"
+        )
+        for m in _IDENTIFIER_RE.finditer(question)
+        if m.group(1).lower() not in _NOT_IDENTIFIERS
+    }
+    for text in texts:
+        if not wanted:
+            break
+        lowered = unicodedata.normalize("NFKC", text).lower()
+        for name in [n for n, pattern in wanted.items() if pattern.search(lowered)]:
+            del wanted[name]
+    return tuple(wanted)
 
 
 _REFUSAL_RE = re.compile(
