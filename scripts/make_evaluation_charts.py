@@ -55,12 +55,13 @@ def load_inputs() -> dict:
     sc_cit = read_csv(EVAL / "05_Summary_and_Comparison_Evaluation/summary_and_comparison_citation_checks_round4.csv")
     sc_fields = read_csv(EVAL / "05_Summary_and_Comparison_Evaluation/summary_and_comparison_fields_round4.csv")
     holdout = json.loads((EVAL / "06_Holdout/holdout_summary_baseline_round4.json").read_text(encoding="utf-8"))
+    fresh = json.loads((EVAL / "08_Fresh_Evaluation_Round5/summary_automated_round5.json").read_text(encoding="utf-8"))
     sc_selection = json.loads((EVAL / "05_Summary_and_Comparison_Evaluation/summary_and_comparison_round4.json").read_text(encoding="utf-8"))["comparison_selection_audit"]
     before = column_counts(EVAL / "04_Citation_Evaluation/column_order_report_before_fix.csv")
     after = column_counts(EVAL / "04_Citation_Evaluation/column_order_report_fixed.csv")
-    tests = (EVAL / "test_results_round4.txt").read_text(encoding="utf-8")
+    tests = (EVAL / "test_results_round5.txt").read_text(encoding="utf-8")
     return {"metrics": metrics, "qa": qa, "keyword": keyword, "cit": cit, "cit_r3": cit_r3, "sc_cit": sc_cit,
-            "sc_cit_r3": sc_cit_r3, "sc_fields": sc_fields, "holdout": holdout, "sc_selection": sc_selection,
+            "sc_cit_r3": sc_cit_r3, "sc_fields": sc_fields, "holdout": holdout, "fresh": fresh, "sc_selection": sc_selection,
             "before": before, "after": after, "tests": tests}
 
 
@@ -191,7 +192,7 @@ def draw_all(data: dict, d: dict) -> None:
     # 00: consolidated dashboard
     fig = plt.figure(figsize=(16, 13))
     gs = fig.add_gridspec(3, 3, hspace=0.55, wspace=0.28, top=0.86, bottom=0.05, left=0.14, right=0.97)
-    fig.suptitle("RPIA consolidated evaluation dashboard - round 4 (24 Dec 2026)\n"
+    fig.suptitle("RPIA consolidated evaluation dashboard - round 5 (24 Dec 2026)\n"
                  "Branch fix/rpia-continuous-quality-improvement. Measured on development questions, plus one run of a "
                  "frozen 16-question holdout (now spent).", fontsize=12, y=0.965)
 
@@ -209,7 +210,13 @@ def draw_all(data: dict, d: dict) -> None:
     ax.text(0, 0.48, "Answer correctness: " + NOT_MEASURED, fontsize=8, color="#b71c1c", wrap=True)
     ax.text(0, 0.34, "Answer completeness and faithfulness: " + NOT_MEASURED, fontsize=8, color="#b71c1c", wrap=True)
     h = data["holdout"]
-    ax.text(0, 0.16, "Holdout, run once (spent): answerable sufficient {}/{}, gold paper cited {}/{}, keyword {}/{}; "
+    f = data["fresh"]["outcomes_by_category"]
+    ax.text(0, 0.22, "Round-5 fresh set (20 cases, run once, automated): answerable {}/{}, multi-paper {}/{}, "
+            "unanswerable refused {}/{} (keyword and paper checks only)".format(
+            f.get("answerable_single:pass", 0), f.get("answerable_single:pass", 0) + f.get("answerable_single:fail", 0),
+            f.get("multi_paper:pass", 0), f.get("multi_paper:pass", 0) + f.get("multi_paper:fail", 0),
+            f.get("unanswerable:pass", 0), f.get("unanswerable:pass", 0) + f.get("unanswerable:fail", 0)), fontsize=7.5, wrap=True)
+    ax.text(0, 0.08, "Holdout, run once (spent): answerable sufficient {}/{}, gold paper cited {}/{}, keyword {}/{}; "
             "unanswerable refused {}/{}".format(h["answerable_sufficient"], h["answerable_total"],
             h["answerable_gold_paper_cited"], h["answerable_total"], h["answerable_keyword_present"], h["answerable_total"],
             h["unanswerable_refused"], h["unanswerable_total"]), fontsize=7.5, wrap=True)
@@ -254,6 +261,7 @@ def draw_all(data: dict, d: dict) -> None:
     lines = [
         "Human-judged answer correctness: " + NOT_MEASURED,
         "Retrieval relevance (human): " + NOT_MEASURED,
+        "Round-5 fresh set labels are author text-search checks, not human judgement (NOT MEASURED)",
         "Holdout labels are text-search checks, not human judgement; the holdout is spent (one run)",
         "Unanswerable dev U1, U2 and holdout H09, H11, H12, H14 still get sufficient-evidence answers (defect)",
         "Missing space 'contains24,970' and title/abstract interleaving on paper 09 p.1 (defect)",
