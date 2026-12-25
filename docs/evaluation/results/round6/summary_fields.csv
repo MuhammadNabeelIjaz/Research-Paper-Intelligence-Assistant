@@ -1,0 +1,97 @@
+context,field,status,citations,verbatim_checks
+summary paper 1,research_problem,filled,1,1
+summary paper 1,objective,filled,1,1
+summary paper 1,method,filled,1,1
+summary paper 1,dataset,filled,1,1
+summary paper 1,key_findings,filled,1,1
+summary paper 1,limitations,placeholder,0,0
+summary paper 2,research_problem,filled,1,1
+summary paper 2,objective,filled,1,1
+summary paper 2,method,filled,1,1
+summary paper 2,dataset,filled,1,1
+summary paper 2,key_findings,filled,1,1
+summary paper 2,limitations,filled,1,1
+summary paper 3,research_problem,filled,1,1
+summary paper 3,objective,filled,1,1
+summary paper 3,method,filled,1,1
+summary paper 3,dataset,filled,1,1
+summary paper 3,key_findings,filled,1,1
+summary paper 3,limitations,filled,1,1
+summary paper 4,research_problem,filled,1,1
+summary paper 4,objective,filled,1,1
+summary paper 4,method,filled,1,1
+summary paper 4,dataset,filled,1,1
+summary paper 4,key_findings,filled,1,1
+summary paper 4,limitations,filled,1,1
+summary paper 5,research_problem,filled,1,1
+summary paper 5,objective,filled,1,1
+summary paper 5,method,filled,1,1
+summary paper 5,dataset,filled,1,1
+summary paper 5,key_findings,filled,1,1
+summary paper 5,limitations,placeholder,0,0
+summary paper 6,research_problem,filled,1,1
+summary paper 6,objective,filled,1,1
+summary paper 6,method,filled,1,1
+summary paper 6,dataset,filled,1,1
+summary paper 6,key_findings,filled,1,1
+summary paper 6,limitations,placeholder,0,0
+summary paper 7,research_problem,filled,1,1
+summary paper 7,objective,filled,1,1
+summary paper 7,method,filled,1,1
+summary paper 7,dataset,filled,1,1
+summary paper 7,key_findings,filled,1,1
+summary paper 7,limitations,filled,1,1
+summary paper 8,research_problem,filled,1,1
+summary paper 8,objective,filled,1,1
+summary paper 8,method,filled,1,1
+summary paper 8,dataset,filled,1,1
+summary paper 8,key_findings,filled,1,1
+summary paper 8,limitations,filled,1,1
+summary paper 9,research_problem,filled,1,1
+summary paper 9,objective,filled,1,1
+summary paper 9,method,filled,1,1
+summary paper 9,dataset,filled,1,1
+summary paper 9,key_findings,filled,1,1
+summary paper 9,limitations,filled,1,1
+summary paper 10,research_problem,filled,1,1
+summary paper 10,objective,filled,1,1
+summary paper 10,method,filled,1,1
+summary paper 10,dataset,filled,1,1
+summary paper 10,key_findings,filled,1,1
+summary paper 10,limitations,filled,1,1
+compare BERT vs RAG survey,Objectives (paper 3),filled,1,1
+compare BERT vs RAG survey,Objectives (paper 7),filled,1,1
+compare BERT vs RAG survey,Methods (paper 3),filled,1,1
+compare BERT vs RAG survey,Methods (paper 7),filled,1,1
+compare BERT vs RAG survey,Datasets (paper 3),filled,1,1
+compare BERT vs RAG survey,Datasets (paper 7),filled,1,1
+compare BERT vs RAG survey,Evaluation Metrics (paper 3),filled,1,1
+compare BERT vs RAG survey,Evaluation Metrics (paper 7),filled,1,1
+compare BERT vs RAG survey,Key Findings (paper 3),filled,1,1
+compare BERT vs RAG survey,Key Findings (paper 7),filled,1,1
+compare BERT vs RAG survey,Limitations (paper 3),filled,1,1
+compare BERT vs RAG survey,Limitations (paper 7),filled,1,1
+compare Cardiovascular vs pneumonia,Objectives (paper 9),filled,1,1
+compare Cardiovascular vs pneumonia,Objectives (paper 10),filled,1,1
+compare Cardiovascular vs pneumonia,Methods (paper 9),filled,1,1
+compare Cardiovascular vs pneumonia,Methods (paper 10),filled,1,1
+compare Cardiovascular vs pneumonia,Datasets (paper 9),filled,1,1
+compare Cardiovascular vs pneumonia,Datasets (paper 10),filled,1,1
+compare Cardiovascular vs pneumonia,Evaluation Metrics (paper 9),filled,1,1
+compare Cardiovascular vs pneumonia,Evaluation Metrics (paper 10),filled,1,1
+compare Cardiovascular vs pneumonia,Key Findings (paper 9),filled,1,1
+compare Cardiovascular vs pneumonia,Key Findings (paper 10),filled,1,1
+compare Cardiovascular vs pneumonia,Limitations (paper 9),filled,1,1
+compare Cardiovascular vs pneumonia,Limitations (paper 10),filled,1,1
+compare Adam vs ResNet,Objectives (paper 1),filled,1,1
+compare Adam vs ResNet,Objectives (paper 5),filled,1,1
+compare Adam vs ResNet,Methods (paper 1),filled,1,1
+compare Adam vs ResNet,Methods (paper 5),filled,1,1
+compare Adam vs ResNet,Datasets (paper 1),filled,1,1
+compare Adam vs ResNet,Datasets (paper 5),filled,1,1
+compare Adam vs ResNet,Evaluation Metrics (paper 1),filled,1,1
+compare Adam vs ResNet,Evaluation Metrics (paper 5),filled,1,1
+compare Adam vs ResNet,Key Findings (paper 1),filled,1,1
+compare Adam vs ResNet,Key Findings (paper 5),filled,1,1
+compare Adam vs ResNet,Limitations (paper 1),placeholder,0,0
+compare Adam vs ResNet,Limitations (paper 5),placeholder,0,0

@@ -1,5 +1,0 @@
-Offline suite (command: PYTHONPATH=src pytest -m "not integration")
-====================== 408 passed, 1 deselected in 30.81s ======================
-Integration suite (command: PYTHONPATH=src pytest -m integration)
-====================== 1 passed, 408 deselected in 1.61s =======================
-Date: 2026-12-24, branch fix/rpia-continuous-quality-improvement

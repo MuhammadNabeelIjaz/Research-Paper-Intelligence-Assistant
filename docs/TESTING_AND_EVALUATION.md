@@ -729,3 +729,51 @@ Files were moved, not copied or deleted, and every move is listed in `docs/evalu
 - Answer correctness, completeness, faithfulness, citation support, summary accuracy and comparison accuracy: not measured.
 - Any improvement in the answer gate: none was made. The holdout remains spent.
 - Assignment brief compliance: not verified (brief not available).
+
+## Round 6: cross-paper retrieval, identifiers, and a new frozen set (24–25 December 2026)
+
+Changes: cross-paper questions retrieve paper by paper; identifiers such as `CIFAR-100` must occur in the searched
+papers; British/American `-is-` spellings match; some run-on words are split.
+
+Overall pass count on the new frozen set, same questions on both code versions: local embeddings 20/32 (Round 5,
+`4e3653e`) to **26/32**; hash embeddings 22/32 to 24/32.
+
+| Feature | Tests | Correct | Incorrect | % | Method | Data / type |
+|---|---|---|---|---|---|---|
+| PDF text extraction | 217 pages | 217 yield text | 0 | 100 | non-empty text per page (not reading-order correctness) | ten papers |
+| Retrieval Hit@5 (local) | 22 queries | 22 | 0 | 100 | gold paper in top 5 | Round 6 frozen set |
+| Cross-paper | 6 | 6 (Round 5 code: 2) | 0 | 100 | all gold papers cited | Round 6 frozen set |
+| RAG answers, single-paper | 16 | 12 (Round 5 code: 12) | 4 | 75 | keyword present and gold paper cited; **answer correctness NOT MEASURED** | Round 6 frozen set |
+| Unanswerable refusal | 10 | 8 (Round 5 code: 6) | 2 | 80 | refusal flag | Round 6 frozen set |
+| Citation excerpts, QA | 91 | 90 | 1 | 98.9 | verbatim on cited page; **factual support NOT MEASURED** | Round 6 frozen set |
+| Citation excerpts, summary and comparison | 91 | 91 | 0 | 100 | verbatim on cited page | ten papers |
+| Summary fields filled | 60 | 57 | 3 | 95 | structure only; **factual accuracy NOT MEASURED** | ten papers |
+| Comparison cells filled | 36 | 34 | 2 | 94.4 | structure only; **comparison accuracy NOT MEASURED** | 3 comparisons |
+| API | 10 uploads plus live /health, /search, /qa, summary and compare calls | all succeeded | 0 | n/a | smoke run and offline suite | development |
+| Streamlit | 8 screenshot workflows | 8 rendered | 0 logged errors | n/a | Playwright capture | development |
+
+Retrieval, 22 queries with gold papers (local / hash): Hit@5 1.00 / 1.00, Recall@5 0.909 / 0.932, Precision@5
+0.882 / 0.709, MRR 0.966 / 0.888, nDCG@5 0.907 / 0.883. Definitions are in `scripts/measure_round6.py`.
+Development set (13 earlier questions): gold paper cited 11/13 (Round 4: 10/13).
+
+Tests: 426 passed, 2 expected xfails (offline); 1 passed (integration). See
+[`test_results_round6.txt`](evaluation/results/round6/test_results_round6.txt).
+
+### Round 6 limits
+
+- The Round 6 set (`evaluation/datasets/cases_frozen_round6.csv`) was written from the papers' text by the same
+  developer that wrote the fixes, after the fix commit (`4af0bfe`) and before its first run (`c35409c`). It is frozen
+  and was not tuned against, but it is **not blind and not human-verified**, and it is small (32 cases). Its cross-paper
+  questions mostly name papers by title words, which suits the title-match ranking.
+- Still failing (local model): N02, N06, N07, N12 (the answer lacks the expected value, although the gold paper is
+  cited); N24, N26 (unanswerable but answered); N08 has one excerpt that is not verbatim.
+- Hash embeddings: overall 22/32 to 24/32, but N13 (answerable) and N29 (cross-paper) pass on Round 5 code and fail on Round 6.
+- A single absent ordinary word still does not cause refusal (strict xfail in `tests/test_absent_term_gate.py`).
+- Extraction: side-by-side tables can merge (RAG p.8, SWE-bench p.5; strict xfail) and a figure caption can
+  interleave (SWE-bench p.7). 27 pages remain flagged by the reading-order heuristic.
+
+Evidence: `evaluation/results/round6/`. Charts: `evidence/visualizations/` (`00` dashboard and `R6_1`–`R6_8`).
+Earlier charts named in previous rounds are now in `archive/graphs/round5/` (in the final ZIP, not in Git).
+The statements above that describe `00`, `14`–`18` and A–F refer to those archived files.
+
+`scripts/make_evaluation_charts.py` and `make_visualization_groups.py` rebuild the archived round-5 charts; do not run them for current figures (use `make_round6_charts.py`).

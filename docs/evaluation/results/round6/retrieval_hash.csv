@@ -1,0 +1,23 @@
+case_id,category,gold,top5,hit5,recall5,precision5,rr,ndcg5
+N01,answerable_single,1,1 1 1 5 3,1,1.0,0.6,1.0,1.0
+N02,answerable_single,2,2 2 2 2 2,1,1.0,1.0,1.0,1.0
+N03,answerable_single,2,2 2 2 2 2,1,1.0,1.0,1.0,1.0
+N04,answerable_single,3,3 5 5 5 4,1,1.0,0.2,1.0,1.0
+N05,answerable_single,3,3 3 3 3 3,1,1.0,1.0,1.0,1.0
+N06,answerable_single,5,5 6 5 5 5,1,1.0,0.8,1.0,1.0
+N07,answerable_single,5,5 6 5 3 5,1,1.0,0.6,1.0,1.0
+N08,answerable_single,5,5 5 5 5 5,1,1.0,1.0,1.0,1.0
+N09,answerable_single,5,5 5 5 5 5,1,1.0,1.0,1.0,1.0
+N10,answerable_single,6,6 6 6 7 5,1,1.0,0.6,1.0,1.0
+N11,answerable_single,6,6 7 7 7 8,1,1.0,0.2,1.0,1.0
+N12,answerable_single,7,7 7 7 7 7,1,1.0,1.0,1.0,1.0
+N13,answerable_single,8,8 8 8 8 8,1,1.0,1.0,1.0,1.0
+N14,answerable_single,9,9 10 7 3 8,1,1.0,0.2,1.0,1.0
+N15,answerable_single,9,9 9 9 9 9,1,1.0,1.0,1.0,1.0
+N16,answerable_single,10,10 10 6 10 10,1,1.0,0.8,1.0,1.0
+N27,multi_paper,3 5,2 5 9 5 8,1,0.5,0.4,0.5,0.38685280723454163
+N28,multi_paper,2 8,8 8 8 8 8,1,0.5,1.0,1.0,0.6131471927654584
+N29,multi_paper,4 6,4 7 6 4 6,1,1.0,0.8,1.0,0.9197207891481876
+N30,multi_paper,9 10,5 4 9 10 4,1,1.0,0.4,0.3333333333333333,0.5706417189553201
+N31,multi_paper,1 3,2 1 3 3 3,1,1.0,0.8,0.5,0.6934264036172708
+N32,multi_paper,3 6,4 7 8 7 6,1,0.5,0.2,0.2,0.23719771276929622

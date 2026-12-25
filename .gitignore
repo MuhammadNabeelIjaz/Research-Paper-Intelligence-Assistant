@@ -250,3 +250,6 @@ chroma/
 *.log
 __pycache__/
 .pytest_cache/
+
+# Superseded material: kept on disk and in the final ZIP, not tracked
+archive/

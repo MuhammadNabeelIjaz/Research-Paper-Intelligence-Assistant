@@ -99,6 +99,13 @@ Both reuse the same retrieval and prompting machinery as Q&A:
   whose quotes cannot be found in the retrieved evidence are discarded before being returned, which keeps
   the "never fabricate quotations" rule enforceable in code rather than relying on the model alone.
 
+### Cross-paper questions and identifiers
+
+When a question compares papers (or asks which papers) and more than one paper is in scope, `rag/service.py`
+retrieves candidates paper by paper, ranks papers by their best passage score plus title-term overlap, and leads with
+each kept paper's best passage. Before answering, any letters-plus-number identifier in the question (for example
+`CIFAR-100`) must occur in the searched papers (`rag/evidence.py::missing_identifiers`); otherwise the answer is refused.
+
 ## Dependency injection
 
 `api/container.py::build_container()` is the single composition root. It reads `Settings`

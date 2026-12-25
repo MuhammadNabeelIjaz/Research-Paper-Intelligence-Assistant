@@ -30,6 +30,12 @@ insufficient-evidence warning is an intended result. Check important answers aga
 
 ![Question answering](evidence/screenshots/04_RAG_QA_with_Citations.png)
 
+Questions that compare papers cite a passage from each one; naming the papers by words from their titles helps.
+A question naming something the papers never mention (such as `ResNet-200`) is refused:
+
+![Cross-paper answer](evidence/screenshots/08_RAG_Cross_Paper.png)
+![Refusal](evidence/screenshots/09_RAG_Unanswerable_Refusal.png)
+
 ## Structured Summary
 
 Choose a paper and press **Generate Summary** to get six fields, each with citations.

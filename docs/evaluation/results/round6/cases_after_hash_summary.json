@@ -1,0 +1,17 @@
+{
+  "provider": "hash",
+  "cases": 32,
+  "outcomes_by_category": {
+    "answerable_single:fail": 4,
+    "answerable_single:pass": 12,
+    "multi_paper:fail": 2,
+    "multi_paper:pass": 4,
+    "unanswerable:fail": 2,
+    "unanswerable:pass": 8
+  },
+  "citation_checks": {
+    "exact on cited page": 83,
+    "not verbatim": 1
+  },
+  "human_verdict": "NOT MEASURED - human-verified ground truth required"
+}

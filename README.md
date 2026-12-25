@@ -73,26 +73,33 @@ The interface is at `http://localhost:8501` and the API reference at `http://127
 ## Testing
 
 ```bash
-pytest                   # offline suite: 414 passed, 1 expected xfail (round 5)
+pytest                   # offline suite: 426 passed, 2 expected xfails (round 6)
 pytest -m integration    # real local embedding model; downloads it on first use: 1 passed
 ```
 
-## Evaluation (round 5)
+## Evaluation (round 6)
 
-Everything measured is on the ten original research papers (217 pages). Figures are in
-`docs/evidence/visualizations/`, one group per feature (A–F) and a consolidated dashboard (`00`).
+Measured on the ten original research papers (217 pages). Charts are in `docs/evidence/visualizations/`.
 
-| Feature | Measured result | Not measured |
-|---|---|---|
-| PDF processing | Text from all 217 pages; 27 pages flagged for reading-order review, 2 of them real side-by-side table merges | Extraction correctness across all pages |
-| Semantic search | Library Hit@5 0.92, MRR 0.88 (13 dev questions); scoped to gold papers 1.00 | Human relevance judgements; cross-paper retrieval (0 of 2 fresh multi-paper cases) |
-| RAG Q&A | Gold paper cited on 10 of 13 dev questions and 6 of 8 holdout answerable questions; unanswerable refused on 4 of 8 holdout and 4 of 7 fresh | Answer correctness and faithfulness |
-| Structured summaries | 91 of 96 fields filled; 57 of 57 summary citations exact on the cited page (round 4) | Factual accuracy and coverage |
-| Multi-paper comparison | 18 of 18 rows cover exactly the requested papers; 34 of 34 comparison citations exact | Comparison accuracy |
+![Evaluation dashboard](docs/evidence/visualizations/00_Consolidated_Evaluation_Dashboard.png)
 
-Keyword presence and verbatim citation checks are automatic proxies, not correctness measures. The 16-question
-holdout has been used once and is spent. Full method, numbers and limitations are in
-[`docs/TESTING_AND_EVALUATION.md`](docs/TESTING_AND_EVALUATION.md).
+| Feature | Tests | Correct | Incorrect | % | Method | Data / type |
+|---|---|---|---|---|---|---|
+| PDF text extraction | 217 pages | 217 yield text | 0 | 100 | non-empty text per page (not reading-order correctness) | ten papers |
+| Retrieval Hit@5 (local) | 22 queries | 22 | 0 | 100 | gold paper in top 5 | Round 6 frozen set |
+| Cross-paper | 6 | 6 (Round 5 code: 2) | 0 | 100 | all gold papers cited | Round 6 frozen set |
+| RAG answers, single-paper | 16 | 12 (Round 5 code: 12) | 4 | 75 | keyword present and gold paper cited; **answer correctness NOT MEASURED** | Round 6 frozen set |
+| Unanswerable refusal | 10 | 8 (Round 5 code: 6) | 2 | 80 | refusal flag | Round 6 frozen set |
+| Citation excerpts, QA | 91 | 90 | 1 | 98.9 | verbatim on cited page; **factual support NOT MEASURED** | Round 6 frozen set |
+| Citation excerpts, summary and comparison | 91 | 91 | 0 | 100 | verbatim on cited page | ten papers |
+| Summary fields filled | 60 | 57 | 3 | 95 | structure only; **factual accuracy NOT MEASURED** | ten papers |
+| Comparison cells filled | 36 | 34 | 2 | 94.4 | structure only; **comparison accuracy NOT MEASURED** | 3 comparisons |
+| API | 10 uploads plus live /health, /search, /qa, summary and compare calls | all succeeded | 0 | n/a | smoke run and offline suite | development |
+| Streamlit | 8 screenshot workflows | 8 rendered | 0 logged errors | n/a | Playwright capture | development |
+
+The 32-case set is author-written, not blind and not human-verified. Automatic checks are not correctness measures.
+Details and failures: [`docs/TESTING_AND_EVALUATION.md`](docs/TESTING_AND_EVALUATION.md) and
+[`docs/SUBMISSION_READINESS.md`](docs/SUBMISSION_READINESS.md).
 
 ## Project structure
 
@@ -103,7 +110,7 @@ scripts/                  evaluation runners, chart and verification scripts
 docs/                     documentation, evaluation datasets and results, evidence
 docs/evaluation/          datasets/ (frozen inputs), results/ (measured outputs), reports/ (protocols)
 docs/evidence/            screenshots/ and visualizations/ (current)
-archive/                  superseded rounds 1–4 material, with inventory (ARCHIVE_INVENTORY.csv)
+archive/                  superseded material, not tracked in Git (kept on disk and in the release ZIP)
 .env.example  pyproject.toml  requirements.txt
 ```
 

@@ -1,0 +1,9 @@
+# Test results, round 6 (branch fix/rpia-continuous-quality-improvement)
+# Code commit 4af0bfe plus Round 6 scripts and evidence. Python 3.13, run from the repository root.
+Targeted Round 6 regression tests (cross-paper, identifiers, run-on split, absent-term gate):
+======================== 12 passed, 1 xfailed in 1.23s =========================
+Full offline suite:  python -m pytest -q -m "not integration"
+================ 426 passed, 1 deselected, 2 xfailed in 30.08s =================
+Integration (real local ONNX model):  python -m pytest -q -m integration
+====================== 1 passed, 428 deselected in 1.61s =======================
+Expected xfails: side-by-side table merge; single-absent-term refusal limit.

@@ -1,6 +1,6 @@
 """Render docs/evidence/screenshots/07_Test_Results.png from the measured test output.
 
-Reads docs/evaluation/results/test_results_round5.txt and draws its lines as an image.
+Reads docs/evaluation/results/round6/test_results_round6.txt and draws its lines as an image.
 Nothing is invented: the image shows exactly the text captured from pytest.
 """
 from pathlib import Path
@@ -10,7 +10,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "docs" / "evaluation" / "results" / "test_results_round5.txt"
+SRC = ROOT / "docs" / "evaluation" / "results" / "round6" / "test_results_round6.txt"
 OUT = ROOT / "docs" / "evidence" / "screenshots" / "07_Test_Results.png"
 
 

@@ -1,0 +1,17 @@
+{
+  "provider": "local",
+  "cases": 32,
+  "outcomes_by_category": {
+    "answerable_single:fail": 4,
+    "answerable_single:pass": 12,
+    "multi_paper:fail": 4,
+    "multi_paper:pass": 2,
+    "unanswerable:fail": 4,
+    "unanswerable:pass": 6
+  },
+  "citation_checks": {
+    "exact on cited page": 97,
+    "not verbatim": 2
+  },
+  "human_verdict": "NOT MEASURED - human-verified ground truth required"
+}

@@ -332,6 +332,18 @@ Integrating evaluation results is a separate stage that needs explicit authorisa
 - Evaluation scripts that are part of the project: a `feature/` branch.
 - Each defect found: confirm it first, then one `fix:` commit with a regression test on a `fix/` branch.
 
+## Round 5 and round 6 (24–25 December 2026)
+
+| Commit | Change |
+|---|---|
+| `0804b9f`, `4e3653e` | Round 5: evidence reorganisation and archive, visual groups, screenshots, readiness report |
+| `2bfba32` | Split run-on words in extracted text |
+| `3136815` | Match British/American spellings; record the single-absent-term limit |
+| `4af0bfe` | Per-paper cross-paper retrieval; refuse absent identifiers |
+| `c35409c` | Freeze the round-6 evaluation set before its first run |
+
+The commit closing round 6 adds results, charts, screenshots and documents, and stops tracking `archive/`.
+
 ## Documentation changes
 
 An audit on 23 December 2026 corrected errors (including a wrong claim that provider failures return HTTP 502) and a
