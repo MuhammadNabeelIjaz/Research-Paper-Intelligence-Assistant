@@ -150,7 +150,7 @@ def group_c() -> None:
 
 def group_d() -> None:
     sc = rows(RES / "summaries" / "summary_and_comparison_citation_checks_round4.csv")
-    sc3 = rows(ROOT / "archive" / "evaluation" / "round3" / "summary_and_comparison_citation_checks_round3.csv")
+    sc3 = rows(ROOT / "docs" / "evaluation" / "results" / "round3" / "summary_and_comparison_citation_checks_round3.csv")
     summ = [r for r in sc if r["context"].startswith("summary")]
     summ3 = [r for r in sc3 if r["context"].startswith("summary")] or sc3
     fields = load(RES / "summaries" / "summary_and_comparison_round4.json")

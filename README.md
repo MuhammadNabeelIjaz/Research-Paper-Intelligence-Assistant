@@ -110,7 +110,6 @@ scripts/                  evaluation runners, chart and verification scripts
 docs/                     documentation, evaluation datasets and results, evidence
 docs/evaluation/          datasets/ (frozen inputs), results/ (measured outputs), reports/ (protocols)
 docs/evidence/            screenshots/ and visualizations/ (current)
-archive/                  superseded material, not tracked in Git (kept on disk and in the release ZIP)
 .env.example  pyproject.toml  requirements.txt
 ```
 

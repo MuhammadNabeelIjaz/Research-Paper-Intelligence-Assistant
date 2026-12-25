@@ -253,3 +253,10 @@ __pycache__/
 
 # Superseded material: kept on disk and in the final ZIP, not tracked
 archive/
+
+# Packaging and handover files
+DELIVERY_NOTE.md
+MANIFEST.csv
+*.zip
+*.zip.part*
+*.sha256

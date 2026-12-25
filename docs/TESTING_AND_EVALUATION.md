@@ -606,7 +606,7 @@ Charts: `docs/evidence/visualizations/00_Consolidated_Evaluation_Dashboard.png` 
 
 Commits: `3ae24c9` (holdout frozen before tuning), `acb0c37` (citation checker, diagnosis tools), `5152318`
 (leading-cut rule, comparison audit, negative control, round-4 records). Round-3 files are unchanged; round-4
-files carry `round4` in their names. Offline suite: 413 passed, 1 deselected (`archive/test_results/test_results_round4.txt`).
+files carry `round4` in their names. Offline suite: 413 passed, 1 deselected.
 
 ### A. Unanswerable questions: investigated, not fixed
 
@@ -720,10 +720,10 @@ and the CSV is treated as the row-level record. Regenerating the JSON from the C
 
 ### Changes to the evaluation layout
 
-Files were moved, not copied or deleted, and every move is listed in `docs/evaluation/MOVE_LOG.csv`:
+Files were reorganised as follows. Superseded material was later removed from the project folder:
 
 - Frozen inputs: `docs/evaluation/datasets/`. Measured outputs: `docs/evaluation/results/{retrieval,answers,citations,extraction,summaries,holdout,fresh_round5}/`.
-- Protocol notes: `docs/evaluation/reports/`. Superseded rounds 1–4 material: `archive/`, with an inventory.
+- Protocol notes: `docs/evaluation/reports/`.
 - Dashboards and charts: `docs/evidence/visualizations/`. Current screenshots: `docs/evidence/screenshots/`.
 
 ### What round 5 does not establish
@@ -775,7 +775,7 @@ Tests: 426 passed, 2 expected xfails (offline); 1 passed (integration). See
   interleave (SWE-bench p.7). 27 pages remain flagged by the reading-order heuristic.
 
 Evidence: `evaluation/results/round6/`. Charts: `evidence/visualizations/` (`00` dashboard and `R6_1`–`R6_8`).
-Earlier charts named in previous rounds are now in `archive/graphs/round5/` (in the final ZIP, not in Git).
-The statements above that describe `00`, `14`–`18` and A–F refer to those archived files.
+Earlier charts named in previous rounds are not included in this copy.
+The statements above that describe `00`, `14`–`18` and A–F refer to those earlier versions.
 
 `scripts/make_evaluation_charts.py` and `make_visualization_groups.py` rebuild the archived round-5 charts; do not run them for current figures (use `make_round6_charts.py`).

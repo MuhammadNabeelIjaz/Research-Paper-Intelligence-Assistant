@@ -38,5 +38,3 @@ section of [`PROJECT_HISTORY.md`](PROJECT_HISTORY.md). Check the real brief befo
 - Extraction: side-by-side tables can merge (RAG p.8, SWE-bench p.5; strict xfail) and a figure caption can
   interleave (SWE-bench p.7). 27 pages remain flagged by the reading-order heuristic.
 - Extractive mode returns passages from the papers, not written answers. No other LLM provider was evaluated.
-
-The round-5 report is kept in `archive/reports/`.

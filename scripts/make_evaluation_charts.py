@@ -46,12 +46,12 @@ def load_inputs() -> dict:
         "Live, local ONNX": json.loads((EVAL / "results/retrieval/retrieval_live_local_onnx_metrics.json").read_text()),
         "Live, hash (keyless)": json.loads((EVAL / "results/retrieval/retrieval_live_hash_metrics.json").read_text()),
     }
-    qa = read_csv(ROOT / "archive/evaluation/round3/qa_answers_unanswerable_and_dev_round3.csv")
+    qa = read_csv(EVAL / "results/round3/qa_answers_unanswerable_and_dev_round3.csv")
     keyword = read_csv(EVAL / "results/answers/qa_live_local_extractive_keyword_check.csv")
     # Round 3 is kept as the record before the checker change; round 4 is current (see TESTING_AND_EVALUATION.md).
-    cit_r3 = read_csv(ROOT / "archive/evaluation/round3/citation_checks_real_papers_round3.csv")
+    cit_r3 = read_csv(EVAL / "results/round3/citation_checks_real_papers_round3.csv")
     cit = read_csv(EVAL / "results/citations/citation_checks_real_papers_round4.csv")
-    sc_cit_r3 = read_csv(ROOT / "archive/evaluation/round3/summary_and_comparison_citation_checks_round3.csv")
+    sc_cit_r3 = read_csv(EVAL / "results/round3/summary_and_comparison_citation_checks_round3.csv")
     sc_cit = read_csv(EVAL / "results/summaries/summary_and_comparison_citation_checks_round4.csv")
     sc_fields = read_csv(EVAL / "results/summaries/summary_and_comparison_fields_round4.csv")
     holdout = json.loads((EVAL / "results/holdout/holdout_summary_baseline_round4.json").read_text(encoding="utf-8"))
