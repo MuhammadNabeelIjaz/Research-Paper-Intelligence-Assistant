@@ -6,8 +6,7 @@ RPIA is a local assistant for a personal library of academic papers. Upload PDFs
 ask questions answered from retrieved passages with page citations, generate structured summaries, and compare
 papers. It was built to the brief of *AI/ML Internship Project 3*. The brief itself is not in this repository.
 
-> **Status (final audit, 25 December 2026):** runs and passes its tests, with significant accuracy limits. See
-> [feature status](FINAL_FEATURE_STATUS.md), [accuracy](FINAL_ACCURACY_REPORT.md) and [audit](FINAL_PROJECT_AUDIT.md).
+> **Status (final audit, 25 December 2026):** runs and passes its tests, with significant accuracy limits.
 > Answer and citation correctness have never been human-verified.
 
 ## Features
