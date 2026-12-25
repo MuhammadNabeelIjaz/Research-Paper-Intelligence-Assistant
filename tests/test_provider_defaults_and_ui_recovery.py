@@ -8,6 +8,7 @@ import httpx
 import pytest
 
 from research_assistant.api import app as api_app
+from research_assistant.rag import evidence
 from research_assistant.rag.llm import create_llm_provider
 from research_assistant.ui import app as ui_app
 
@@ -48,3 +49,13 @@ def test_pdf_reparsing_runs_under_the_upload_lock(call):
 def test_ui_offers_reindex_for_broken_index():
     source = inspect.getsource(ui_app.main)
     assert '"Re-index"' in source and "/index\"" in source
+
+
+@pytest.mark.parametrize("question", ["How long did training take?", "By what percentage is the model smaller?"])
+def test_question_phrasing_is_not_treated_as_a_topic(question):
+    terms = evidence.content_terms(question)
+    assert "long" not in terms and not any(t.startswith("percentag") for t in terms)
+
+
+def test_long_as_a_topic_is_still_a_term():
+    assert "long" in evidence.content_terms("How do models use long contexts?")

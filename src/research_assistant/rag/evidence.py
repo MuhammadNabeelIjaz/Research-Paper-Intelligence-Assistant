@@ -97,10 +97,15 @@ def is_bibliographic_query(text: str) -> bool:
     return bool(_BIBLIO_RE.search(text))
 
 
+# Wording that asks for a kind of answer and names no topic: papers answer "how long" with "11 hours"
+# and "what percentage" with "57 percent" or "57%".
+_QUESTION_PHRASING_RE = re.compile(r"\bhow long\b|\b(?:what|which) percentage\b|\bby what percentage\b")
+
+
 def content_terms(question: str) -> list[str]:
     """Distinctive (stop-word-free, non-generic) stemmed terms of a question, deduplicated."""
     seen: dict[str, None] = {}
-    for raw in _TOKEN_RE.findall(question.lower()):
+    for raw in _TOKEN_RE.findall(_QUESTION_PHRASING_RE.sub(" ", question.lower())):
         if raw in STOPWORDS or raw in GENERIC_TERMS or stem(raw) in GENERIC_STEMS or len(raw) < 3 or _DOC_CODE_RE.match(raw):
             continue
         seen.setdefault(stem(raw), None)
