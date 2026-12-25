@@ -2,32 +2,40 @@
 
 Facts below were checked with Git in this package. The live GitHub remote was not contacted.
 
+## Current repository state (25 December 2026)
+
+- `main` is the only local branch. It contains the 53 earlier `main` commits, the 33 revision commits, the merge
+  `aa93ea7`, and later documentation commits. Tag `v0.1.0` is kept.
+- `pre-reconstruction-main` and `refs/archive/dangling-v0.1.0` were permanently removed from this copy at the owner's
+  request. Their commits (including `80482da`, `b99bbf4` and `b718900`) are no longer in this repository.
+- The branches `completed/baseline`, `fix/rpia-quality-improvements`, `fix/rpia-continuous-quality-improvement` and
+  `integrate/rpia-completed` were deleted as names only. Their commits are all in `main`. Later sections and other
+  documents mention these names as dated records.
+
 ## Read this first
 
 - The commit history was **reconstructed from the finished project** with AI assistance on 23 December 2026 (UTC). It
   is not a record of the original development, and the original local commits are not available.
 - **`main` carries planned dates** (14 to 22 December 2026, round times) on its first 43 commits. These were set by an
   unapproved `filter-branch` rewrite and must not be presented as development dates.
-- **`pre-reconstruction-main` keeps the creation times** of the reconstruction. Despite its name it is not
-  pre-reconstruction work. Its 52 commits have the same file trees, in the same order, as the first 52 commits of
-  `main`.
-- The one commit treated as genuine is the GitHub-created initial commit (14 December, 15:42 +05:00): `80482da`
-  (signed, on the side branch) and `6b7abab` (same tree and metadata without the signature, on `main`).
+- A side branch, `pre-reconstruction-main`, **held the creation times** of the reconstruction. Despite its name it was
+  not pre-reconstruction work. Its 52 commits had the same file trees, in the same order, as the first 52 commits of
+  `main`. It has been removed, so those creation times can no longer be checked in this repository.
+- The one commit treated as genuine is the GitHub-created initial commit (14 December, 15:42 +05:00). It is `6b7abab`
+  on `main`; its signed copy `80482da` was removed with the side branch.
 
 ## Key references
 
 | Item | Value |
 |---|---|
-| `main` before the documentation commits | 52 commits ending at `c1b1925` (also `origin/main` here), 14 merges |
-| `pre-reconstruction-main` | 52 commits ending at `b718900` |
+| `main` before the documentation commits | 52 commits ending at `c1b1925` 14 merges |
+| `pre-reconstruction-main` (removed) | was 52 commits ending at `b718900` |
 | Tag `v0.1.0` | object `bc58556`, commit `2a28f5a` |
-| `refs/archive/dangling-v0.1.0` | object `6043340`, commit `b99bbf4` (same tree `8fee218` as `2a28f5a`) |
+| `refs/archive/dangling-v0.1.0` (removed) | was object `6043340`, commit `b99bbf4` (same tree `8fee218` as `2a28f5a`) |
 | Remote | `https://github.com/MuhammadNabeelIjaz/Research-Paper-Intelligence-Assistant.git` |
 
-Do not delete the side branch or the archive ref: they hold the creation-time record.
-
-An earlier packaging note records that a read-only check showed the public `main` at `80482da`. That differs from the
-local `origin/main`, so compare them before any push.
+On 25 December 2026 a read-only check showed the public `main` at `b62fc5c`, the same as `origin/main` here. An
+earlier packaging note had recorded `80482da`.
 
 ## Revision on branch `fix/rpia-quality-improvements` (24 December 2026)
 
@@ -51,8 +59,8 @@ local `origin/main`, so compare them before any push.
 2. Two rewrites at about 03:44 and 03:54 UTC replaced hashes and set planned dates, and the tag was moved twice. This
    broke the project's own rules.
 3. A cleanup rebuilt the history with creation times, and documentation, evaluation and test commits followed.
-4. The repository in this package has the planned-date line as `main` and the creation-time line as a side branch. How
-   it came to be arranged this way is not recorded.
+4. The repository as supplied had the planned-date line as `main` and the creation-time line as a side branch. How it
+   came to be arranged this way is not recorded. The side branch has since been removed.
 
 The tag annotation says original and reconstructed code gave identical results on the sample papers. The original code
 is not here, so this **cannot be verified**. It also reports 371 passing tests and one blocked model test.
@@ -348,6 +356,6 @@ The commit closing round 6 adds results, charts, screenshots and documents, and 
 
 An audit on 23 December 2026 corrected errors (including a wrong claim that provider failures return HTTP 502) and a
 later commit merged the documentation into the README and four files in `docs/`. The removed files remain in Git history
-(`git show 4eb8d76:docs/<name>`). The audit's statement that `80482da` and `b99bbf4` did not exist was wrong: they are
-on the side branch, as recorded above. The ignored duplicate graph guide under `evidence/screenshots/Graphs/` is not in
+(`git show 4eb8d76:docs/<name>`). The audit's statement that `80482da` and `b99bbf4` did not exist was wrong: they were
+on the side branch, which has since been removed. The ignored duplicate graph guide under `evidence/screenshots/Graphs/` is not in
 Git; its content matches the graph table in [testing](TESTING_AND_EVALUATION.md#evidence-files-and-graphs).

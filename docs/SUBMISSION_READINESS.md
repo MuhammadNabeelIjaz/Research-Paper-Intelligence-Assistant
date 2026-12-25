@@ -5,7 +5,7 @@ recorded in round 5 (cross-paper retrieval, refusal of unanswerable questions) i
 correctness, citation support, summary accuracy and comparison accuracy have **never been human-verified**, so no
 overall accuracy figure is claimed.
 
-Branch `fix/rpia-continuous-quality-improvement`; `main` is unchanged at `39309a3`; nothing merged or pushed.
+All of this work is now in local `main`, the only branch. Nothing has been pushed to GitHub.
 The assignment brief is not available in the workspace, so scope follows the "Coverage of the project brief"
 section of [`PROJECT_HISTORY.md`](PROJECT_HISTORY.md). Check the real brief before submitting.
 

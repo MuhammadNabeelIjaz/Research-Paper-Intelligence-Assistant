@@ -1,6 +1,6 @@
 # Project baseline
 
-The starting point is the uploaded project ZIP, imported unchanged as commit `39309a3` (the tip of `main`).
+The starting point is the uploaded project ZIP, imported unchanged as commit `39309a3`. Its files are identical to the earlier `main` commit `b62fc5c`.
 No original Git history came with it.
 
 | Item at baseline | Count |

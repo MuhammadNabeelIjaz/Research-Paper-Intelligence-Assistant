@@ -193,7 +193,7 @@ def draw_all(data: dict, d: dict) -> None:
     fig = plt.figure(figsize=(16, 13))
     gs = fig.add_gridspec(3, 3, hspace=0.55, wspace=0.28, top=0.86, bottom=0.05, left=0.14, right=0.97)
     fig.suptitle("RPIA consolidated evaluation dashboard - round 5 (24 Dec 2026)\n"
-                 "Branch fix/rpia-continuous-quality-improvement. Measured on development questions, plus one run of a "
+                 "Measured on development questions, plus one run of a "
                  "frozen 16-question holdout (now spent).", fontsize=12, y=0.965)
 
     ax = fig.add_subplot(gs[0, 0])

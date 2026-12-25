@@ -1,5 +1,7 @@
 # Testing and evaluation
 
+Branch names below record where each run was made. Those branches have been deleted, and their commits are in `main`.
+
 ## Automated tests
 
 ```bash
