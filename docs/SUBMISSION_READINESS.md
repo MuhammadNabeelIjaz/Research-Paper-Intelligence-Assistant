@@ -1,5 +1,7 @@
 # Submission readiness (round 6)
 
+> Historical. Superseded by [`FINAL_PROJECT_AUDIT.md`](../FINAL_PROJECT_AUDIT.md) (25 December 2026).
+
 **Verdict: READY WITH DOCUMENTED LIMITATIONS.** The application runs end to end, tests pass, and the two core failures
 recorded in round 5 (cross-paper retrieval, refusal of unanswerable questions) improved on a new frozen set. Answer
 correctness, citation support, summary accuracy and comparison accuracy have **never been human-verified**, so no

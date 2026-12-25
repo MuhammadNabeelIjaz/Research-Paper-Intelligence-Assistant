@@ -1,0 +1,2752 @@
+{
+ "environment": {
+  "python": "3.12.3",
+  "platform": "Linux-6.18.44-fc-v5705-x86_64-with-glibc2.39",
+  "embeddings": "local",
+  "llm": "extractive"
+ },
+ "dataset": {
+  "papers": 10,
+  "pages": 30,
+  "chunks": 82,
+  "answerable": 60,
+  "cross_paper": 10,
+  "unanswerable": 30
+ },
+ "extraction": {
+  "documents": 10,
+  "pages": 30,
+  "page_count_accuracy": 1.0,
+  "word_precision": 1.0,
+  "word_recall_completeness": 1.0,
+  "metadata_accuracy": {
+   "title": 1.0,
+   "authors": 1.0,
+   "year": 1.0
+  }
+ },
+ "search_library": {
+  "precision@1": 0.6333,
+  "recall@1": 0.6167,
+  "hit@1": 0.6333,
+  "ndcg@1": 0.6333,
+  "precision@3": 0.3056,
+  "recall@3": 0.8833,
+  "hit@3": 0.9,
+  "ndcg@3": 0.7766,
+  "precision@5": 0.2033,
+  "recall@5": 0.975,
+  "hit@5": 0.9833,
+  "ndcg@5": 0.8155,
+  "precision@10": 0.1033,
+  "recall@10": 0.9917,
+  "hit@10": 1.0,
+  "ndcg@10": 0.821,
+  "mrr": 0.7715
+ },
+ "search_scoped": {
+  "precision@1": 0.6667,
+  "recall@1": 0.65,
+  "hit@1": 0.6667,
+  "ndcg@1": 0.6667,
+  "precision@3": 0.3222,
+  "recall@3": 0.925,
+  "hit@3": 0.9333,
+  "ndcg@3": 0.8173,
+  "precision@5": 0.2067,
+  "recall@5": 0.9917,
+  "hit@5": 1.0,
+  "ndcg@5": 0.8445,
+  "precision@10": 0.105,
+  "recall@10": 1.0,
+  "hit@10": 1.0,
+  "ndcg@10": 0.8482,
+  "mrr": 0.8011
+ },
+ "cross_paper": {
+  "answered": 0.5,
+  "answer_recall": 0.5,
+  "answer_precision": 0.5,
+  "recall@3": 0.85,
+  "hit@3": 1.0,
+  "recall@5": 1.0,
+  "hit@5": 1.0,
+  "recall@10": 1.0,
+  "hit@10": 1.0
+ },
+ "rag": {
+  "answered": 0.7667,
+  "contains_expected": 0.7333,
+  "exact_match": 0.0,
+  "token_precision": 0.1548,
+  "token_recall": 0.7469,
+  "token_f1": 0.2528
+ },
+ "citations": {
+  "precision": 0.3913,
+  "recall": 0.75,
+  "count": 174,
+  "verbatim_rate": 1.0
+ },
+ "unanswerable": {
+  "tp": 29,
+  "fp": 19,
+  "fn": 1,
+  "tn": 51,
+  "precision": 0.6042,
+  "recall_refusal_rate": 0.9667,
+  "f1": 0.7436
+ },
+ "summaries": {
+  "fields": 60,
+  "field_accuracy": 0.7,
+  "completeness": 0.9138,
+  "absent_fields": 2,
+  "absent_correctly_marked": 1.0,
+  "extractive_support": 0.9811,
+  "citations": 53,
+  "citations_verbatim_rate": 1.0,
+  "per_field_accuracy": {
+   "dataset": 0.4,
+   "limitations": 1.0,
+   "method": 1.0,
+   "objective": 0.9,
+   "problem": 0.0,
+   "results": 0.9
+  }
+ },
+ "comparisons": {
+  "fields": 60,
+  "field_accuracy": 0.75,
+  "completeness": 0.7931,
+  "absent_fields": 2,
+  "absent_correctly_marked": 1.0,
+  "extractive_support": 0.9783,
+  "citations": 46,
+  "citations_verbatim_rate": 1.0,
+  "per_field_accuracy": {
+   "dataset": 0.4,
+   "limitations": 1.0,
+   "method": 1.0,
+   "metric": 0.3,
+   "objective": 0.9,
+   "results": 0.9
+  }
+ },
+ "performance": {
+  "startup_s": 1.44,
+  "peak_rss_mb": 324.0,
+  "latency_ms": {
+   "upload_and_index": {
+    "n": 10,
+    "mean": 763.8,
+    "p95": 936.7
+   },
+   "search": {
+    "n": 130,
+    "mean": 186.7,
+    "p95": 238.0
+   },
+   "qa": {
+    "n": 100,
+    "mean": 294.4,
+    "p95": 300.4
+   },
+   "summary": {
+    "n": 10,
+    "mean": 6.3,
+    "p95": 8.2
+   },
+   "compare": {
+    "n": 5,
+    "mean": 11.1,
+    "p95": 12.4
+   }
+  }
+ },
+ "cases": {
+  "qa": [
+   {
+    "paper": "p01",
+    "question": "How many photographs are in the CoreScan corpus?",
+    "expected": "18,450",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- 4 Data We use the CoreScan corpus, which contains 18,450 annotated drill core photographs from seven boreholes. [GraniteNet: Sparse Convolutions for Detecting Rock Fractures, p. 2]\n- 4 Data The evaluation data is the HillTongues parallel corpus of 212,000 sentence pairs covering Balti and Shina. [LinguaPrune: Vocabulary Pruning for Low-Resource Translation, p. 2]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.34782608695652173,
+    "token_recall": 1.0,
+    "token_f1": 0.5161290322580645,
+    "citation_precision": 0.5,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p01",
+    "question": "What learning rate was GraniteNet trained with?",
+    "expected": "0.0004",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- 3 Method We propose GraniteNet, a network that applies sparse dilated convolutions followed by a ridge attention gate. GraniteNet was trained with the Lion optimizer using a learning rate of 0.0004 and a batch size of 24. [GraniteNet: Sparse Convolutions for Detecting Rock Fractures, p. 2]\n- 6 Results GraniteNet reaches a boundary F1 score of 0.873, compared with 0.791 for a standard U-Net baseline. [GraniteNet: Sparse Convolutions for Detecting Rock Fractures, p. 3]\n- GraniteNet: Sparse Convolutions for Detecting Rock Fractures Amara Okafor, Lucas Brandt Published 2021 [GraniteNet: Sparse Convolutions for Detecting Rock Fractures, p. 1]\n- Training took 11 hours on two RTX 6000 graphics cards. [GraniteNet: Sparse Convolutions for Detecting Rock Fractures, p. 2]\n- One training run needs 19 hours on a single A100 accelerator. [StrataFormer: Transformer Segmentation of Sedimentary Layers, p. 2]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.19607843137254902,
+    "token_recall": 1.0,
+    "token_f1": 0.3278688524590164,
+    "citation_precision": 0.25,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p01",
+    "question": "What boundary F1 score does GraniteNet reach?",
+    "expected": "0.873",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- 6 Results GraniteNet reaches a boundary F1 score of 0.873, compared with 0.791 for a standard U-Net baseline. [GraniteNet: Sparse Convolutions for Detecting Rock Fractures, p. 3]\n- 5 Evaluation Performance is measured with boundary F1 score. [GraniteNet: Sparse Convolutions for Detecting Rock Fractures, p. 2]\n- GraniteNet: Sparse Convolutions for Detecting Rock Fractures Amara Okafor, Lucas Brandt Published 2021 [GraniteNet: Sparse Convolutions for Detecting Rock Fractures, p. 1]\n- 3 Method We propose GraniteNet, a network that applies sparse dilated convolutions followed by a ridge attention gate. GraniteNet was trained with the Lion optimizer using a learning rate of 0.0004 and a batch size of 24. [GraniteNet: Sparse Convolutions for Detecting Rock Fractures, p. 2]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.2111111111111111,
+    "token_recall": 1.0,
+    "token_f1": 0.3486238532110092,
+    "citation_precision": 0.3333333333333333,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p01",
+    "question": "Which kind of attention gate follows the sparse convolutions in GraniteNet?",
+    "expected": "ridge",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- 3 Method We propose GraniteNet, a network that applies sparse dilated convolutions followed by a ridge attention gate. GraniteNet was trained with the Lion optimizer using a learning rate of 0.0004 and a batch size of 24. [GraniteNet: Sparse Convolutions for Detecting Rock Fractures, p. 2]\n- GraniteNet: Sparse Convolutions for Detecting Rock Fractures Amara Okafor, Lucas Brandt Published 2021 [GraniteNet: Sparse Convolutions for Detecting Rock Fractures, p. 1]\n- 6 Results GraniteNet reaches a boundary F1 score of 0.873, compared with 0.791 for a standard U-Net baseline. [GraniteNet: Sparse Convolutions for Detecting Rock Fractures, p. 3]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.19753086419753085,
+    "token_recall": 1.0,
+    "token_f1": 0.32989690721649484,
+    "citation_precision": 0.3333333333333333,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p01",
+    "question": "How long did training GraniteNet take?",
+    "expected": "11 hours",
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. Related passages were found, but the uploaded papers never mention: long.",
+    "answered": false,
+    "contains_expected": false,
+    "exact_match": false,
+    "token_precision": 0.0,
+    "token_recall": 0.0,
+    "token_f1": 0.0,
+    "citation_precision": 0.0,
+    "citation_recall": 0.0
+   },
+   {
+    "paper": "p01",
+    "question": "What causes false detections in the fracture study?",
+    "expected": "glare",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- Abstract Manual inspection of drill core photographs for fractures is slow and inconsistent between geologists. The objective of this paper is to detect hairline fractures in drill core images automatically. [GraniteNet: Sparse Convolutions for Detecting Rock Fractures, p. 1]\n- GraniteNet: Sparse Convolutions for Detecting Rock Fractures Amara Okafor, Lucas Brandt Published 2021 [GraniteNet: Sparse Convolutions for Detecting Rock Fractures, p. 1]\n- 8 Limitations A limitation of our study is that wet core surfaces produce specular glare that causes false detections. [GraniteNet: Sparse Convolutions for Detecting Rock Fractures, p. 3]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.23943661971830985,
+    "token_recall": 1.0,
+    "token_f1": 0.38636363636363635,
+    "citation_precision": 0.5,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p02",
+    "question": "How many image strips does the SedLayer benchmark contain?",
+    "expected": "6,320",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- 4 Data Experiments are run on the SedLayer benchmark, a collection of 6,320 borehole image strips. [StrataFormer: Transformer Segmentation of Sedimentary Layers, p. 2]\n- The detector was trained on image tiles of 640 pixels for 120 epochs. [CanopyCount: Estimating Orchard Yield from Drone Imagery, p. 2]\n- 4 Data We use the CoreScan corpus, which contains 18,450 annotated drill core photographs from seven boreholes. [GraniteNet: Sparse Convolutions for Detecting Rock Fractures, p. 2]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.2631578947368421,
+    "token_recall": 1.0,
+    "token_f1": 0.4166666666666667,
+    "citation_precision": 0.3333333333333333,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p02",
+    "question": "For how many epochs was StrataFormer optimized?",
+    "expected": "60 epochs",
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. Related passages were found, but the uploaded papers never mention: optimiz.",
+    "answered": false,
+    "contains_expected": false,
+    "exact_match": false,
+    "token_precision": 0.0,
+    "token_recall": 0.0,
+    "token_f1": 0.0,
+    "citation_precision": 0.0,
+    "citation_recall": 0.0
+   },
+   {
+    "paper": "p02",
+    "question": "What mean intersection over union does StrataFormer obtain?",
+    "expected": "68.4",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- 6 Results StrataFormer obtains a mean intersection over union of 68.4 percent, ahead of the 61.9 percent of DeepLab. [StrataFormer: Transformer Segmentation of Sedimentary Layers, p. 3]\n- StrataFormer: Transformer Segmentation of Sedimentary Layers Ines Moreau, Tariq Haddad Published 2022 [StrataFormer: Transformer Segmentation of Sedimentary Layers, p. 1]\n- 5 Evaluation We report mean intersection over union. [StrataFormer: Transformer Segmentation of Sedimentary Layers, p. 2]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.38,
+    "token_recall": 1.0,
+    "token_f1": 0.5507246376811594,
+    "citation_precision": 0.3333333333333333,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p02",
+    "question": "What type of positional encoding does StrataFormer use?",
+    "expected": "depth-aware",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- 3 Method We propose StrataFormer, a transformer that uses depth-aware positional encoding and a boundary refinement head. [StrataFormer: Transformer Segmentation of Sedimentary Layers, p. 2]\n- 6 Results StrataFormer obtains a mean intersection over union of 68.4 percent, ahead of the 61.9 percent of DeepLab. [StrataFormer: Transformer Segmentation of Sedimentary Layers, p. 3]\n- StrataFormer: Transformer Segmentation of Sedimentary Layers Ines Moreau, Tariq Haddad Published 2022 [StrataFormer: Transformer Segmentation of Sedimentary Layers, p. 1]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.26666666666666666,
+    "token_recall": 1.0,
+    "token_f1": 0.4210526315789474,
+    "citation_precision": 0.3333333333333333,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p02",
+    "question": "On which accelerator was StrataFormer trained?",
+    "expected": "A100",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- 3 Method We propose StrataFormer, a transformer that uses depth-aware positional encoding and a boundary refinement head. [StrataFormer: Transformer Segmentation of Sedimentary Layers, p. 2]\n- StrataFormer: Transformer Segmentation of Sedimentary Layers Ines Moreau, Tariq Haddad Published 2022 [StrataFormer: Transformer Segmentation of Sedimentary Layers, p. 1]\n- One training run needs 19 hours on a single A100 accelerator. [StrataFormer: Transformer Segmentation of Sedimentary Layers, p. 2]\n- 6 Results StrataFormer obtains a mean intersection over union of 68.4 percent, ahead of the 61.9 percent of DeepLab. [StrataFormer: Transformer Segmentation of Sedimentary Layers, p. 3]\n- The network was trained for 90 epochs using focal loss. [PulseGuard: Early Warning of Arrhythmia from Wrist Sensors, p. 2]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.13580246913580246,
+    "token_recall": 1.0,
+    "token_f1": 0.2391304347826087,
+    "citation_precision": 0.25,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p02",
+    "question": "To which rock type might StrataFormer fail to transfer?",
+    "expected": "carbonate",
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. Related passages were found, but no single paper in the retrieved results covers all key terms of the question.",
+    "answered": false,
+    "contains_expected": false,
+    "exact_match": false,
+    "token_precision": 0.0,
+    "token_recall": 0.0,
+    "token_f1": 0.0,
+    "citation_precision": 0.0,
+    "citation_recall": 0.0
+   },
+   {
+    "paper": "p03",
+    "question": "How many sentence pairs are in the HillTongues corpus?",
+    "expected": "212,000",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- 4 Data The evaluation data is the HillTongues parallel corpus of 212,000 sentence pairs covering Balti and Shina. [LinguaPrune: Vocabulary Pruning for Low-Resource Translation, p. 2]\n- 8 Limitations A key limitation is that code-switched sentences are frequently mistranslated after pruning. [LinguaPrune: Vocabulary Pruning for Low-Resource Translation, p. 3]\n- 3 Method BridgeBERT interleaves pivot-language and target-language sentences and masks 20 percent of tokens. [BridgeBERT: Pivot-Based Pretraining for Mountain Languages, p. 2]\n- 4 Data Pretraining draws on the RidgeText collection of 3.8 million sentences. [BridgeBERT: Pivot-Based Pretraining for Mountain Languages, p. 2]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.2361111111111111,
+    "token_recall": 1.0,
+    "token_f1": 0.38202247191011235,
+    "citation_precision": 0.3333333333333333,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p03",
+    "question": "How many warmup steps does LinguaPrune fine-tuning use?",
+    "expected": "2,000",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- 3 Method LinguaPrune removes unused subword embeddings and then fine-tunes the remaining weights with back-translation. Fine-tuning runs for 40,000 steps with a warmup of 2,000 steps. [LinguaPrune: Vocabulary Pruning for Low-Resource Translation, p. 2]\n- LinguaPrune: Vocabulary Pruning for Low-Resource Translation Mei Tanaka, Rahul Iyer Published 2020 Abstract Multilingual translation models carry vocabularies far larger than a single low-resource language needs. [LinguaPrune: Vocabulary Pruning for Low-Resource Translation, p. 1]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.20588235294117646,
+    "token_recall": 1.0,
+    "token_f1": 0.34146341463414637,
+    "citation_precision": 0.5,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p03",
+    "question": "By what percentage is the pruned translation model smaller?",
+    "expected": "57 percent",
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. Related passages were found, but no single paper in the retrieved results covers all key terms of the question.",
+    "answered": false,
+    "contains_expected": false,
+    "exact_match": false,
+    "token_precision": 0.0,
+    "token_recall": 0.0,
+    "token_f1": 0.0,
+    "citation_precision": 0.0,
+    "citation_recall": 0.0
+   },
+   {
+    "paper": "p03",
+    "question": "What technique is used to fine-tune the remaining weights in LinguaPrune?",
+    "expected": "back-translation",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- 3 Method LinguaPrune removes unused subword embeddings and then fine-tunes the remaining weights with back-translation. Fine-tuning runs for 40,000 steps with a warmup of 2,000 steps. [LinguaPrune: Vocabulary Pruning for Low-Resource Translation, p. 2]\n- LinguaPrune: Vocabulary Pruning for Low-Resource Translation Mei Tanaka, Rahul Iyer Published 2020 Abstract Multilingual translation models carry vocabularies far larger than a single low-resource language needs. [LinguaPrune: Vocabulary Pruning for Low-Resource Translation, p. 1]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.22058823529411764,
+    "token_recall": 1.0,
+    "token_f1": 0.36144578313253006,
+    "citation_precision": 0.5,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p03",
+    "question": "Which two languages does the HillTongues corpus cover?",
+    "expected": "Balti and Shina",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- 4 Data The evaluation data is the HillTongues parallel corpus of 212,000 sentence pairs covering Balti and Shina. [LinguaPrune: Vocabulary Pruning for Low-Resource Translation, p. 2]\n- BridgeBERT: Pivot-Based Pretraining for Mountain Languages Sana Qureshi, Peter Novak Published 2023 [BridgeBERT: Pivot-Based Pretraining for Mountain Languages, p. 1]\n- Abstract Very small languages have too little monolingual text to pretrain an encoder directly. We aim to pretrain a useful encoder for mountain languages by pivoting through a related larger language. [BridgeBERT: Pivot-Based Pretraining for Mountain Languages, p. 1]\n- 3 Method BridgeBERT interleaves pivot-language and target-language sentences and masks 20 percent of tokens. [BridgeBERT: Pivot-Based Pretraining for Mountain Languages, p. 2]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.19318181818181818,
+    "token_recall": 1.0,
+    "token_f1": 0.3238095238095238,
+    "citation_precision": 0.3333333333333333,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p03",
+    "question": "What kind of sentences are mistranslated after pruning?",
+    "expected": "code-switched",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- 8 Limitations A key limitation is that code-switched sentences are frequently mistranslated after pruning. [LinguaPrune: Vocabulary Pruning for Low-Resource Translation, p. 3]\n- 3 Method BridgeBERT interleaves pivot-language and target-language sentences and masks 20 percent of tokens. [BridgeBERT: Pivot-Based Pretraining for Mountain Languages, p. 2]\n- 4 Data The evaluation data is the HillTongues parallel corpus of 212,000 sentence pairs covering Balti and Shina. [LinguaPrune: Vocabulary Pruning for Low-Resource Translation, p. 2]\n- LinguaPrune: Vocabulary Pruning for Low-Resource Translation Mei Tanaka, Rahul Iyer Published 2020 Abstract Multilingual translation models carry vocabularies far larger than a single low-resource language needs. [LinguaPrune: Vocabulary Pruning for Low-Resource Translation, p. 1]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.14942528735632185,
+    "token_recall": 1.0,
+    "token_f1": 0.26000000000000006,
+    "citation_precision": 0.25,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p04",
+    "question": "How many sentences does the RidgeText collection hold?",
+    "expected": "3.8 million",
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. Related passages were found, but no single paper in the retrieved results covers all key terms of the question.",
+    "answered": false,
+    "contains_expected": false,
+    "exact_match": false,
+    "token_precision": 0.0,
+    "token_recall": 0.0,
+    "token_f1": 0.0,
+    "citation_precision": 0.0,
+    "citation_recall": 0.0
+   },
+   {
+    "paper": "p04",
+    "question": "What percentage of tokens does BridgeBERT mask?",
+    "expected": "20 percent",
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. Related passages were found, but no single paper in the retrieved results covers all key terms of the question.",
+    "answered": false,
+    "contains_expected": false,
+    "exact_match": false,
+    "token_precision": 0.0,
+    "token_recall": 0.0,
+    "token_f1": 0.0,
+    "citation_precision": 0.0,
+    "citation_recall": 0.0
+   },
+   {
+    "paper": "p04",
+    "question": "What F1 does BridgeBERT attain on named entity recognition?",
+    "expected": "71.5",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- 6 Results On named entity recognition BridgeBERT attains an F1 of 71.5, against 63.0 for a multilingual baseline. [BridgeBERT: Pivot-Based Pretraining for Mountain Languages, p. 3]\n- 5 Evaluation We evaluate named entity recognition with entity-level F1. [BridgeBERT: Pivot-Based Pretraining for Mountain Languages, p. 2]\n- 3 Method BridgeBERT interleaves pivot-language and target-language sentences and masks 20 percent of tokens. [BridgeBERT: Pivot-Based Pretraining for Mountain Languages, p. 2]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.32142857142857145,
+    "token_recall": 1.0,
+    "token_f1": 0.4864864864864865,
+    "citation_precision": 0.5,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p04",
+    "question": "How many epochs does BridgeBERT pretraining last?",
+    "expected": "12 epochs",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- 3 Method BridgeBERT interleaves pivot-language and target-language sentences and masks 20 percent of tokens. Pretraining lasts 12 epochs with a batch size of 64. [BridgeBERT: Pivot-Based Pretraining for Mountain Languages, p. 2]\n- 4 Data Pretraining draws on the RidgeText collection of 3.8 million sentences. Pretraining consumed 52 hours on a cluster of four T4 cards. [BridgeBERT: Pivot-Based Pretraining for Mountain Languages, p. 2]\n- BridgeBERT: Pivot-Based Pretraining for Mountain Languages Sana Qureshi, Peter Novak Published 2023 [BridgeBERT: Pivot-Based Pretraining for Mountain Languages, p. 1]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.1388888888888889,
+    "token_recall": 1.0,
+    "token_f1": 0.24390243902439027,
+    "citation_precision": 0.5,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p04",
+    "question": "How many hours did BridgeBERT pretraining consume?",
+    "expected": "52 hours",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- 3 Method BridgeBERT interleaves pivot-language and target-language sentences and masks 20 percent of tokens. Pretraining lasts 12 epochs with a batch size of 64. [BridgeBERT: Pivot-Based Pretraining for Mountain Languages, p. 2]\n- Training took 11 hours on two RTX 6000 graphics cards. [GraniteNet: Sparse Convolutions for Detecting Rock Fractures, p. 2]",
+    "answered": true,
+    "contains_expected": false,
+    "exact_match": false,
+    "token_precision": 0.13333333333333333,
+    "token_recall": 0.5454545454545454,
+    "token_f1": 0.2142857142857143,
+    "citation_precision": 0.5,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p04",
+    "question": "What must the pivot language share for BridgeBERT to work?",
+    "expected": "script",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- 3 Method BridgeBERT interleaves pivot-language and target-language sentences and masks 20 percent of tokens. [BridgeBERT: Pivot-Based Pretraining for Mountain Languages, p. 2]\n- 8 Limitations One limitation is that the approach depends on the pivot language sharing the same script. [BridgeBERT: Pivot-Based Pretraining for Mountain Languages, p. 3]\n- BridgeBERT: Pivot-Based Pretraining for Mountain Languages Sana Qureshi, Peter Novak Published 2023 [BridgeBERT: Pivot-Based Pretraining for Mountain Languages, p. 1]\n- 6 Results On named entity recognition BridgeBERT attains an F1 of 71.5, against 63.0 for a multilingual baseline. [BridgeBERT: Pivot-Based Pretraining for Mountain Languages, p. 3]\n- Abstract Very small languages have too little monolingual text to pretrain an encoder directly. We aim to pretrain a useful encoder for mountain languages by pivoting through a related larger language. [BridgeBERT: Pivot-Based Pretraining for Mountain Languages, p. 1]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.14150943396226415,
+    "token_recall": 1.0,
+    "token_f1": 0.24793388429752064,
+    "citation_precision": 0.3333333333333333,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p05",
+    "question": "How many participants are in the PulseGuard cohort?",
+    "expected": "1,274",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- 6 Results PulseGuard achieves a sensitivity of 92.1 percent and a specificity of 88.7 percent. [PulseGuard: Early Warning of Arrhythmia from Wrist Sensors, p. 3]\n- 4 Data The cohort comprises 1,274 adult participants who wore the sensor for two weeks each. [PulseGuard: Early Warning of Arrhythmia from Wrist Sensors, p. 2]\n- PulseGuard: Early Warning of Arrhythmia from Wrist Sensors Daniel Ferreira, Aisha Rahman Published 2019 [PulseGuard: Early Warning of Arrhythmia from Wrist Sensors, p. 1]\n- 3 Method PulseGuard combines a temporal convolutional network with a motion artefact filter driven by accelerometer readings. [PulseGuard: Early Warning of Arrhythmia from Wrist Sensors, p. 2]\n- 8 Limitations A limitation is that participants with darker skin tones were under-represented in the cohort. [PulseGuard: Early Warning of Arrhythmia from Wrist Sensors, p. 3]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.16483516483516483,
+    "token_recall": 1.0,
+    "token_f1": 0.2830188679245283,
+    "citation_precision": 0.3333333333333333,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p05",
+    "question": "What loss function was used to train PulseGuard?",
+    "expected": "focal",
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. Related passages were found, but the uploaded papers never mention: function.",
+    "answered": false,
+    "contains_expected": false,
+    "exact_match": false,
+    "token_precision": 0.0,
+    "token_recall": 0.0,
+    "token_f1": 0.0,
+    "citation_precision": 0.0,
+    "citation_recall": 0.0
+   },
+   {
+    "paper": "p05",
+    "question": "What sensitivity does PulseGuard achieve?",
+    "expected": "92.1",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- 6 Results PulseGuard achieves a sensitivity of 92.1 percent and a specificity of 88.7 percent. [PulseGuard: Early Warning of Arrhythmia from Wrist Sensors, p. 3]\n- PulseGuard: Early Warning of Arrhythmia from Wrist Sensors Daniel Ferreira, Aisha Rahman Published 2019 [PulseGuard: Early Warning of Arrhythmia from Wrist Sensors, p. 1]\n- 3 Method PulseGuard combines a temporal convolutional network with a motion artefact filter driven by accelerometer readings. [PulseGuard: Early Warning of Arrhythmia from Wrist Sensors, p. 2]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.2631578947368421,
+    "token_recall": 1.0,
+    "token_f1": 0.4166666666666667,
+    "citation_precision": 0.3333333333333333,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p05",
+    "question": "Which sensor readings drive the motion artefact filter?",
+    "expected": "accelerometer",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- 3 Method PulseGuard combines a temporal convolutional network with a motion artefact filter driven by accelerometer readings. [PulseGuard: Early Warning of Arrhythmia from Wrist Sensors, p. 2]\n- 4 Data The cohort comprises 1,274 adult participants who wore the sensor for two weeks each. [PulseGuard: Early Warning of Arrhythmia from Wrist Sensors, p. 2]\n- PulseGuard: Early Warning of Arrhythmia from Wrist Sensors Daniel Ferreira, Aisha Rahman Published 2019 [PulseGuard: Early Warning of Arrhythmia from Wrist Sensors, p. 1]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.2631578947368421,
+    "token_recall": 1.0,
+    "token_f1": 0.4166666666666667,
+    "citation_precision": 0.5,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p05",
+    "question": "How much memory does the deployed PulseGuard model occupy?",
+    "expected": "410",
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. Related passages were found, but the uploaded papers never mention: memory.",
+    "answered": false,
+    "contains_expected": false,
+    "exact_match": false,
+    "token_precision": 0.0,
+    "token_recall": 0.0,
+    "token_f1": 0.0,
+    "citation_precision": 0.0,
+    "citation_recall": 0.0
+   },
+   {
+    "paper": "p05",
+    "question": "Which participants were under-represented in the arrhythmia cohort?",
+    "expected": "darker skin",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- Abstract Intermittent arrhythmia is often missed during short clinic recordings. The aim of this work is to flag arrhythmia episodes from continuous wrist photoplethysmography. [PulseGuard: Early Warning of Arrhythmia from Wrist Sensors, p. 1]\n- PulseGuard: Early Warning of Arrhythmia from Wrist Sensors Daniel Ferreira, Aisha Rahman Published 2019 [PulseGuard: Early Warning of Arrhythmia from Wrist Sensors, p. 1]\n- 4 Data The cohort comprises 1,274 adult participants who wore the sensor for two weeks each. [PulseGuard: Early Warning of Arrhythmia from Wrist Sensors, p. 2]",
+    "answered": true,
+    "contains_expected": false,
+    "exact_match": false,
+    "token_precision": 0.0625,
+    "token_recall": 0.26666666666666666,
+    "token_f1": 0.10126582278481013,
+    "citation_precision": 0.0,
+    "citation_recall": 0.0
+   },
+   {
+    "paper": "p06",
+    "question": "How many nights of glucose monitoring were analysed?",
+    "expected": "9,860",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- 4 Data We analyse 9,860 nights of continuous glucose monitoring recorded from 143 patients. [GlucoCast: Forecasting Overnight Glucose with Recurrent Models, p. 2]\n- This paper aims to forecast overnight glucose levels thirty minutes ahead. [GlucoCast: Forecasting Overnight Glucose with Recurrent Models, p. 1]\n- GlucoCast: Forecasting Overnight Glucose with Recurrent Models Helena Virtanen, Omar Siddiqui Published 2021 [GlucoCast: Forecasting Overnight Glucose with Recurrent Models, p. 1]\n- 3 Method GlucoCast is a two-layer gated recurrent unit that receives insulin dose, carbohydrate intake and prior glucose. [GlucoCast: Forecasting Overnight Glucose with Recurrent Models, p. 2]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.19402985074626866,
+    "token_recall": 1.0,
+    "token_f1": 0.325,
+    "citation_precision": 0.5,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p06",
+    "question": "After how many stagnant epochs does early stopping occur?",
+    "expected": "15",
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. No sufficiently relevant passages were retrieved.",
+    "answered": false,
+    "contains_expected": false,
+    "exact_match": false,
+    "token_precision": 0.0,
+    "token_recall": 0.0,
+    "token_f1": 0.0,
+    "citation_precision": 0.0,
+    "citation_recall": 0.0
+   },
+   {
+    "paper": "p06",
+    "question": "What root mean squared error does GlucoCast reach?",
+    "expected": "14.3",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- 6 Results GlucoCast reduces root mean squared error to 14.3 mg/dL from 18.9 mg/dL for linear autoregression. [GlucoCast: Forecasting Overnight Glucose with Recurrent Models, p. 3]\n- 3 Method GlucoCast is a two-layer gated recurrent unit that receives insulin dose, carbohydrate intake and prior glucose. [GlucoCast: Forecasting Overnight Glucose with Recurrent Models, p. 2]\n- GlucoCast: Forecasting Overnight Glucose with Recurrent Models Helena Virtanen, Omar Siddiqui Published 2021 [GlucoCast: Forecasting Overnight Glucose with Recurrent Models, p. 1]\n- 5 Evaluation Forecast error is the root mean squared error. [GlucoCast: Forecasting Overnight Glucose with Recurrent Models, p. 2]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.2638888888888889,
+    "token_recall": 1.0,
+    "token_f1": 0.4175824175824176,
+    "citation_precision": 0.3333333333333333,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p06",
+    "question": "What kind of recurrent unit does GlucoCast use?",
+    "expected": "gated recurrent",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- 3 Method GlucoCast is a two-layer gated recurrent unit that receives insulin dose, carbohydrate intake and prior glucose. [GlucoCast: Forecasting Overnight Glucose with Recurrent Models, p. 2]\n- GlucoCast: Forecasting Overnight Glucose with Recurrent Models Helena Virtanen, Omar Siddiqui Published 2021 [GlucoCast: Forecasting Overnight Glucose with Recurrent Models, p. 1]\n- 6 Results GlucoCast reduces root mean squared error to 14.3 mg/dL from 18.9 mg/dL for linear autoregression. [GlucoCast: Forecasting Overnight Glucose with Recurrent Models, p. 3]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.27419354838709675,
+    "token_recall": 1.0,
+    "token_f1": 0.430379746835443,
+    "citation_precision": 0.3333333333333333,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p06",
+    "question": "How long does each patient model take to train?",
+    "expected": "4 minutes",
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. Related passages were found, but the uploaded papers never mention: long.",
+    "answered": false,
+    "contains_expected": false,
+    "exact_match": false,
+    "token_precision": 0.0,
+    "token_recall": 0.0,
+    "token_f1": 0.0,
+    "citation_precision": 0.0,
+    "citation_recall": 0.0
+   },
+   {
+    "paper": "p06",
+    "question": "Which patient activity was not recorded in the glucose study?",
+    "expected": "exercise",
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. Related passages were found, but the uploaded papers never mention: activity.",
+    "answered": false,
+    "contains_expected": false,
+    "exact_match": false,
+    "token_precision": 0.0,
+    "token_recall": 0.0,
+    "token_f1": 0.0,
+    "citation_precision": 0.0,
+    "citation_recall": 0.0
+   },
+   {
+    "paper": "p07",
+    "question": "How many test cases does the flaky test study mine?",
+    "expected": "4,112",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- FlakeFinder: Predicting Flaky Tests from Commit History Jonas Weber, Priya Nair Published 2022 Abstract Flaky tests fail without any code change and waste developer time. Our objective is to predict which tests will become flaky before they disrupt a build. [FlakeFinder: Predicting Flaky Tests from Commit History, p. 1]\n- 4 Data The study mines 4,112 test cases from 27 open source Java projects. [FlakeFinder: Predicting Flaky Tests from Commit History, p. 2]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.203125,
+    "token_recall": 1.0,
+    "token_f1": 0.33766233766233766,
+    "citation_precision": 0.5,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p07",
+    "question": "What maximum tree depth does the booster use?",
+    "expected": "depth of 6",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- 3 Method FlakeFinder trains a gradient boosted tree on 31 features mined from commit history and test logs. The booster uses 500 trees with a maximum depth of 6. [FlakeFinder: Predicting Flaky Tests from Commit History, p. 2]\n- 3 Method CanopyCount counts visible fruit with a detector and corrects for occlusion with a per-tree regression. [CanopyCount: Estimating Orchard Yield from Drone Imagery, p. 2]\n- 4 Data Imagery covers 2,406 apricot trees across five orchards in two harvest seasons. [CanopyCount: Estimating Orchard Yield from Drone Imagery, p. 2]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.15492957746478872,
+    "token_recall": 1.0,
+    "token_f1": 0.26829268292682923,
+    "citation_precision": 0.5,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p07",
+    "question": "What precision does FlakeFinder reach on unseen projects?",
+    "expected": "0.81",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- 6 Results FlakeFinder reaches a precision of 0.81 and a recall of 0.67 on unseen projects. [FlakeFinder: Predicting Flaky Tests from Commit History, p. 3]\n- 3 Method FlakeFinder trains a gradient boosted tree on 31 features mined from commit history and test logs. [FlakeFinder: Predicting Flaky Tests from Commit History, p. 2]\n- FlakeFinder: Predicting Flaky Tests from Commit History Jonas Weber, Priya Nair Published 2022 Abstract Flaky tests fail without any code change and waste developer time. [FlakeFinder: Predicting Flaky Tests from Commit History, p. 1]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.22857142857142856,
+    "token_recall": 1.0,
+    "token_f1": 0.3720930232558139,
+    "citation_precision": 0.3333333333333333,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p07",
+    "question": "How many features does FlakeFinder use?",
+    "expected": "31 features",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- 6 Results FlakeFinder reaches a precision of 0.81 and a recall of 0.67 on unseen projects. [FlakeFinder: Predicting Flaky Tests from Commit History, p. 3]\n- 3 Method FlakeFinder trains a gradient boosted tree on 31 features mined from commit history and test logs. [FlakeFinder: Predicting Flaky Tests from Commit History, p. 2]\n- FlakeFinder: Predicting Flaky Tests from Commit History Jonas Weber, Priya Nair Published 2022 Abstract Flaky tests fail without any code change and waste developer time. [FlakeFinder: Predicting Flaky Tests from Commit History, p. 1]\n- Feature extraction takes 3 seconds per commit on an ordinary build server. [FlakeFinder: Predicting Flaky Tests from Commit History, p. 2]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.1951219512195122,
+    "token_recall": 1.0,
+    "token_f1": 0.326530612244898,
+    "citation_precision": 0.3333333333333333,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p07",
+    "question": "How long does feature extraction take per commit?",
+    "expected": "3 seconds",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- Feature extraction takes 3 seconds per commit on an ordinary build server. [FlakeFinder: Predicting Flaky Tests from Commit History, p. 2]\n- 3 Method FlakeFinder trains a gradient boosted tree on 31 features mined from commit history and test logs. [FlakeFinder: Predicting Flaky Tests from Commit History, p. 2]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.3076923076923077,
+    "token_recall": 1.0,
+    "token_f1": 0.47058823529411764,
+    "citation_precision": 1.0,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p07",
+    "question": "To which programming language are the flaky test findings restricted?",
+    "expected": "Java",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- FlakeFinder: Predicting Flaky Tests from Commit History Jonas Weber, Priya Nair Published 2022 Abstract Flaky tests fail without any code change and waste developer time. Our objective is to predict which tests will become flaky before they disrupt a build. [FlakeFinder: Predicting Flaky Tests from Commit History, p. 1]\n- 8 Limitations A limitation is that the findings are restricted to Java and may not hold for dynamically typed languages. [FlakeFinder: Predicting Flaky Tests from Commit History, p. 3]\n- 4 Data The study mines 4,112 test cases from 27 open source Java projects. [FlakeFinder: Predicting Flaky Tests from Commit History, p. 2]\n- BridgeBERT: Pivot-Based Pretraining for Mountain Languages Sana Qureshi, Peter Novak Published 2023 [BridgeBERT: Pivot-Based Pretraining for Mountain Languages, p. 1]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.18556701030927836,
+    "token_recall": 1.0,
+    "token_f1": 0.3130434782608696,
+    "citation_precision": 0.25,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p08",
+    "question": "How many review comments are in the PatchRank data?",
+    "expected": "58,900",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- PatchRank: Ordering Code Review Comments by Urgency Sofia Lindgren, Kwame Mensah Published 2024 Abstract Reviewers receive many comments on a pull request and cannot tell which ones block merging. We set out to rank review comments so that blocking issues appear first. [PatchRank: Ordering Code Review Comments by Urgency, p. 1]\n- 4 Data The data consist of 58,900 review comments collected from an industrial monorepo. [PatchRank: Ordering Code Review Comments by Urgency, p. 2]\n- 6 Results PatchRank achieves a mean reciprocal rank of 0.742, improving on the 0.558 of chronological order. [PatchRank: Ordering Code Review Comments by Urgency, p. 3]\n- 3 Method PatchRank fine-tunes a small code encoder with a pairwise ranking loss. [PatchRank: Ordering Code Review Comments by Urgency, p. 2]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.13131313131313133,
+    "token_recall": 1.0,
+    "token_f1": 0.23214285714285718,
+    "citation_precision": 0.3333333333333333,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p08",
+    "question": "What margin is used in the ranking loss?",
+    "expected": "0.3",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- 6 Results PatchRank achieves a mean reciprocal rank of 0.742, improving on the 0.558 of chronological order. [PatchRank: Ordering Code Review Comments by Urgency, p. 3]\n- 3 Method PatchRank fine-tunes a small code encoder with a pairwise ranking loss. Fine-tuning used 5 epochs and a margin of 0.3 in the ranking loss. [PatchRank: Ordering Code Review Comments by Urgency, p. 2]\n- 5 Evaluation Ranking quality is measured with mean reciprocal rank. [PatchRank: Ordering Code Review Comments by Urgency, p. 2]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.22388059701492538,
+    "token_recall": 1.0,
+    "token_f1": 0.36585365853658536,
+    "citation_precision": 0.5,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p08",
+    "question": "What mean reciprocal rank does PatchRank achieve?",
+    "expected": "0.742",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- 6 Results PatchRank achieves a mean reciprocal rank of 0.742, improving on the 0.558 of chronological order. [PatchRank: Ordering Code Review Comments by Urgency, p. 3]\n- 3 Method PatchRank fine-tunes a small code encoder with a pairwise ranking loss. Fine-tuning used 5 epochs and a margin of 0.3 in the ranking loss. [PatchRank: Ordering Code Review Comments by Urgency, p. 2]\n- 5 Evaluation Ranking quality is measured with mean reciprocal rank. [PatchRank: Ordering Code Review Comments by Urgency, p. 2]\n- PatchRank: Ordering Code Review Comments by Urgency Sofia Lindgren, Kwame Mensah Published 2024 Abstract Reviewers receive many comments on a pull request and cannot tell which ones block merging. We set out to rank review comments so that blocking issues appear first. [PatchRank: Ordering Code Review Comments by Urgency, p. 1]\n- 6 Results StrataFormer obtains a mean intersection over union of 68.4 percent, ahead of the 61.9 percent of DeepLab. [StrataFormer: Transformer Segmentation of Sedimentary Layers, p. 3]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.13076923076923078,
+    "token_recall": 1.0,
+    "token_f1": 0.23129251700680273,
+    "citation_precision": 0.25,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p08",
+    "question": "What type of loss does PatchRank use for fine-tuning?",
+    "expected": "pairwise",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- 3 Method PatchRank fine-tunes a small code encoder with a pairwise ranking loss. Fine-tuning used 5 epochs and a margin of 0.3 in the ranking loss. [PatchRank: Ordering Code Review Comments by Urgency, p. 2]\n- 6 Results PatchRank achieves a mean reciprocal rank of 0.742, improving on the 0.558 of chronological order. [PatchRank: Ordering Code Review Comments by Urgency, p. 3]\n- PatchRank: Ordering Code Review Comments by Urgency Sofia Lindgren, Kwame Mensah Published 2024 Abstract Reviewers receive many comments on a pull request and cannot tell which ones block merging. [PatchRank: Ordering Code Review Comments by Urgency, p. 1]\n- 3 Method LinguaPrune removes unused subword embeddings and then fine-tunes the remaining weights with back-translation. Fine-tuning runs for 40,000 steps with a warmup of 2,000 steps. [LinguaPrune: Vocabulary Pruning for Low-Resource Translation, p. 2]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.10256410256410256,
+    "token_recall": 1.0,
+    "token_f1": 0.18604651162790695,
+    "citation_precision": 0.25,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p08",
+    "question": "How long does PatchRank take to score a pull request?",
+    "expected": "180 milliseconds",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- 6 Results PatchRank achieves a mean reciprocal rank of 0.742, improving on the 0.558 of chronological order. [PatchRank: Ordering Code Review Comments by Urgency, p. 3]\n- PatchRank: Ordering Code Review Comments by Urgency Sofia Lindgren, Kwame Mensah Published 2024 Abstract Reviewers receive many comments on a pull request and cannot tell which ones block merging. [PatchRank: Ordering Code Review Comments by Urgency, p. 1]\n- Scoring a pull request takes 180 milliseconds on CPU. [PatchRank: Ordering Code Review Comments by Urgency, p. 2]\n- 3 Method PatchRank fine-tunes a small code encoder with a pairwise ranking loss. [PatchRank: Ordering Code Review Comments by Urgency, p. 2]\n- 5 Evaluation Performance is measured with boundary F1 score. [GraniteNet: Sparse Convolutions for Detecting Rock Fractures, p. 2]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.10112359550561797,
+    "token_recall": 1.0,
+    "token_f1": 0.18367346938775508,
+    "citation_precision": 0.25,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p08",
+    "question": "Where do the labels in the review comment study come from?",
+    "expected": "single company",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- 4 Data The data consist of 58,900 review comments collected from an industrial monorepo. [PatchRank: Ordering Code Review Comments by Urgency, p. 2]\n- PatchRank: Ordering Code Review Comments by Urgency Sofia Lindgren, Kwame Mensah Published 2024 Abstract Reviewers receive many comments on a pull request and cannot tell which ones block merging. We set out to rank review comments so that blocking issues appear first. [PatchRank: Ordering Code Review Comments by Urgency, p. 1]\n- 8 Limitations An important limitation is that the labels come from a single company and reflect its review culture. [PatchRank: Ordering Code Review Comments by Urgency, p. 3]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.2,
+    "token_recall": 1.0,
+    "token_f1": 0.33333333333333337,
+    "citation_precision": 0.3333333333333333,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p09",
+    "question": "How many apricot trees does the orchard imagery cover?",
+    "expected": "2,406",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- 4 Data Imagery covers 2,406 apricot trees across five orchards in two harvest seasons. A 20 minute flight covers roughly three hectares. [CanopyCount: Estimating Orchard Yield from Drone Imagery, p. 2]\n- CanopyCount: Estimating Orchard Yield from Drone Imagery Elena Petrova, Bilal Ahmed Published 2020 Abstract Growers estimate fruit yield by sampling a few trees, which gives large errors. The goal of this research is to estimate apricot yield for whole orchards from the air. [CanopyCount: Estimating Orchard Yield from Drone Imagery, p. 1]\n- 3 Method CanopyCount counts visible fruit with a detector and corrects for occlusion with a per-tree regression. [CanopyCount: Estimating Orchard Yield from Drone Imagery, p. 2]\n- 3 Method FlakeFinder trains a gradient boosted tree on 31 features mined from commit history and test logs. The booster uses 500 trees with a maximum depth of 6. [FlakeFinder: Predicting Flaky Tests from Commit History, p. 2]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.10655737704918032,
+    "token_recall": 1.0,
+    "token_f1": 0.1925925925925926,
+    "citation_precision": 0.3333333333333333,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p09",
+    "question": "What tile size was the fruit detector trained on?",
+    "expected": "640",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- 3 Method CanopyCount counts visible fruit with a detector and corrects for occlusion with a per-tree regression. The detector was trained on image tiles of 640 pixels for 120 epochs. [CanopyCount: Estimating Orchard Yield from Drone Imagery, p. 2]\n- CanopyCount: Estimating Orchard Yield from Drone Imagery Elena Petrova, Bilal Ahmed Published 2020 Abstract Growers estimate fruit yield by sampling a few trees, which gives large errors. [CanopyCount: Estimating Orchard Yield from Drone Imagery, p. 1]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.19402985074626866,
+    "token_recall": 1.0,
+    "token_f1": 0.325,
+    "citation_precision": 0.5,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p09",
+    "question": "What mean absolute percentage error does CanopyCount obtain?",
+    "expected": "9.4",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- 6 Results CanopyCount estimates yield with a mean absolute percentage error of 9.4 percent. [CanopyCount: Estimating Orchard Yield from Drone Imagery, p. 3]\n- 3 Method CanopyCount counts visible fruit with a detector and corrects for occlusion with a per-tree regression. [CanopyCount: Estimating Orchard Yield from Drone Imagery, p. 2]\n- CanopyCount: Estimating Orchard Yield from Drone Imagery Elena Petrova, Bilal Ahmed Published 2020 Abstract Growers estimate fruit yield by sampling a few trees, which gives large errors. [CanopyCount: Estimating Orchard Yield from Drone Imagery, p. 1]\n- 5 Evaluation We report mean absolute percentage error. [CanopyCount: Estimating Orchard Yield from Drone Imagery, p. 2]\n- 6 Results GlucoCast reduces root mean squared error to 14.3 mg/dL from 18.9 mg/dL for linear autoregression. [GlucoCast: Forecasting Overnight Glucose with Recurrent Models, p. 3]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.1326530612244898,
+    "token_recall": 1.0,
+    "token_f1": 0.23423423423423423,
+    "citation_precision": 0.25,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p09",
+    "question": "How does CanopyCount correct for occlusion?",
+    "expected": "per-tree regression",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- 3 Method CanopyCount counts visible fruit with a detector and corrects for occlusion with a per-tree regression. [CanopyCount: Estimating Orchard Yield from Drone Imagery, p. 2]\n- 6 Results CanopyCount estimates yield with a mean absolute percentage error of 9.4 percent. [CanopyCount: Estimating Orchard Yield from Drone Imagery, p. 3]\n- CanopyCount: Estimating Orchard Yield from Drone Imagery Elena Petrova, Bilal Ahmed Published 2020 Abstract Growers estimate fruit yield by sampling a few trees, which gives large errors. [CanopyCount: Estimating Orchard Yield from Drone Imagery, p. 1]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.2318840579710145,
+    "token_recall": 1.0,
+    "token_f1": 0.37647058823529417,
+    "citation_precision": 0.3333333333333333,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p09",
+    "question": "How many hectares does one flight cover?",
+    "expected": "three hectares",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- 4 Data Imagery covers 2,406 apricot trees across five orchards in two harvest seasons. A 20 minute flight covers roughly three hectares. [CanopyCount: Estimating Orchard Yield from Drone Imagery, p. 2]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.25,
+    "token_recall": 1.0,
+    "token_f1": 0.4,
+    "citation_precision": 1.0,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p09",
+    "question": "How many harvest seasons does the imagery span?",
+    "expected": "two harvest",
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. Related passages were found, but the uploaded papers never mention: span.",
+    "answered": false,
+    "contains_expected": false,
+    "exact_match": false,
+    "token_precision": 0.0,
+    "token_recall": 0.0,
+    "token_f1": 0.0,
+    "citation_precision": 0.0,
+    "citation_recall": 0.0
+   },
+   {
+    "paper": "p10",
+    "question": "What drainage coefficient does the irrigation analysis assume?",
+    "expected": "0.12",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- SoilSense: A Theoretical Analysis of Irrigation Scheduling Victor Almeida Published 2018 Abstract Fixed irrigation calendars waste water when soil moisture varies across a field. This work seeks to characterise when threshold-based irrigation is provably water optimal. [SoilSense: A Theoretical Analysis of Irrigation Scheduling, p. 1]\n- The analysis assumes a drainage coefficient of 0.12 per day. [SoilSense: A Theoretical Analysis of Irrigation Scheduling, p. 2]\n- 8 Limitations A limitation of the analysis is that rainfall is assumed to be independent from day to day. [SoilSense: A Theoretical Analysis of Irrigation Scheduling, p. 3]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.14473684210526316,
+    "token_recall": 1.0,
+    "token_f1": 0.2528735632183908,
+    "citation_precision": 0.3333333333333333,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p10",
+    "question": "By how much can the threshold policy lower expected water use?",
+    "expected": "23 percent",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- 5 Evaluation The quantity of interest is expected seasonal water use. 2 6 Results We prove that the threshold policy lowers expected water use by up to 23 percent relative to a fixed calendar. [SoilSense: A Theoretical Analysis of Irrigation Scheduling, pp. 2-3]\n- 3 Method SoilSense models soil moisture as a controlled stochastic process and derives a threshold policy. [SoilSense: A Theoretical Analysis of Irrigation Scheduling, p. 2]\n- SoilSense: A Theoretical Analysis of Irrigation Scheduling Victor Almeida Published 2018 Abstract Fixed irrigation calendars waste water when soil moisture varies across a field. This work seeks to characterise when threshold-based irrigation is provably water optimal. [SoilSense: A Theoretical Analysis of Irrigation Scheduling, p. 1]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.20833333333333334,
+    "token_recall": 1.0,
+    "token_f1": 0.3448275862068966,
+    "citation_precision": 0.3333333333333333,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p10",
+    "question": "How does SoilSense model soil moisture?",
+    "expected": "stochastic process",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- 3 Method SoilSense models soil moisture as a controlled stochastic process and derives a threshold policy. [SoilSense: A Theoretical Analysis of Irrigation Scheduling, p. 2]\n- SoilSense: A Theoretical Analysis of Irrigation Scheduling Victor Almeida Published 2018 Abstract Fixed irrigation calendars waste water when soil moisture varies across a field. [SoilSense: A Theoretical Analysis of Irrigation Scheduling, p. 1]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.2857142857142857,
+    "token_recall": 1.0,
+    "token_f1": 0.4444444444444445,
+    "citation_precision": 0.5,
+    "citation_recall": 1.0
+   },
+   {
+    "paper": "p10",
+    "question": "What assumption about rainfall limits the analysis?",
+    "expected": "independent",
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. Related passages were found, but the uploaded papers never mention: assumption, limit.",
+    "answered": false,
+    "contains_expected": false,
+    "exact_match": false,
+    "token_precision": 0.0,
+    "token_recall": 0.0,
+    "token_f1": 0.0,
+    "citation_precision": 0.0,
+    "citation_recall": 0.0
+   },
+   {
+    "paper": "p10",
+    "question": "What problem do fixed irrigation calendars cause?",
+    "expected": "waste water",
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. Related passages were found, but no single paper in the retrieved results covers all key terms of the question.",
+    "answered": false,
+    "contains_expected": false,
+    "exact_match": false,
+    "token_precision": 0.0,
+    "token_recall": 0.0,
+    "token_f1": 0.0,
+    "citation_precision": 0.0,
+    "citation_recall": 0.0
+   },
+   {
+    "paper": "p10",
+    "question": "What quantity is of interest in the irrigation analysis?",
+    "expected": "water use",
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- SoilSense: A Theoretical Analysis of Irrigation Scheduling Victor Almeida Published 2018 Abstract Fixed irrigation calendars waste water when soil moisture varies across a field. This work seeks to characterise when threshold-based irrigation is provably water optimal. [SoilSense: A Theoretical Analysis of Irrigation Scheduling, p. 1]\n- 5 Evaluation The quantity of interest is expected seasonal water use. [SoilSense: A Theoretical Analysis of Irrigation Scheduling, pp. 2-3]\n- 8 Limitations A limitation of the analysis is that rainfall is assumed to be independent from day to day. [SoilSense: A Theoretical Analysis of Irrigation Scheduling, p. 3]\n- The analysis assumes a drainage coefficient of 0.12 per day. [SoilSense: A Theoretical Analysis of Irrigation Scheduling, p. 2]",
+    "answered": true,
+    "contains_expected": true,
+    "exact_match": false,
+    "token_precision": 0.10344827586206896,
+    "token_recall": 1.0,
+    "token_f1": 0.1875,
+    "citation_precision": 0.3333333333333333,
+    "citation_recall": 1.0
+   }
+  ],
+  "cross": [
+   {
+    "question": "How do GraniteNet and StrataFormer differ in the way they process borehole and drill core images?",
+    "gold": [
+     "p01",
+     "p02"
+    ],
+    "cited": [
+     "p01",
+     "p02"
+    ],
+    "answered": true,
+    "answer_recall": 1.0,
+    "answer_precision": 1.0,
+    "recall@3": 1.0,
+    "hit@3": 1.0,
+    "recall@5": 1.0,
+    "hit@5": 1.0,
+    "recall@10": 1.0,
+    "hit@10": 1.0
+   },
+   {
+    "question": "Compare the datasets used for fracture detection and sedimentary layer segmentation.",
+    "gold": [
+     "p01",
+     "p02"
+    ],
+    "cited": [
+     "p01",
+     "p02"
+    ],
+    "answered": true,
+    "answer_recall": 1.0,
+    "answer_precision": 1.0,
+    "recall@3": 1.0,
+    "hit@3": 1.0,
+    "recall@5": 1.0,
+    "hit@5": 1.0,
+    "recall@10": 1.0,
+    "hit@10": 1.0
+   },
+   {
+    "question": "How do LinguaPrune and BridgeBERT help low-resource languages?",
+    "gold": [
+     "p03",
+     "p04"
+    ],
+    "cited": [],
+    "answered": false,
+    "answer_recall": 0.0,
+    "answer_precision": 0.0,
+    "recall@3": 1.0,
+    "hit@3": 1.0,
+    "recall@5": 1.0,
+    "hit@5": 1.0,
+    "recall@10": 1.0,
+    "hit@10": 1.0
+   },
+   {
+    "question": "Which limitations are reported for vocabulary pruning and for pivot-based pretraining?",
+    "gold": [
+     "p03",
+     "p04"
+    ],
+    "cited": [],
+    "answered": false,
+    "answer_recall": 0.0,
+    "answer_precision": 0.0,
+    "recall@3": 1.0,
+    "hit@3": 1.0,
+    "recall@5": 1.0,
+    "hit@5": 1.0,
+    "recall@10": 1.0,
+    "hit@10": 1.0
+   },
+   {
+    "question": "Compare what PulseGuard and GlucoCast monitor in patients.",
+    "gold": [
+     "p05",
+     "p06"
+    ],
+    "cited": [
+     "p05",
+     "p06"
+    ],
+    "answered": true,
+    "answer_recall": 1.0,
+    "answer_precision": 1.0,
+    "recall@3": 0.5,
+    "hit@3": 1.0,
+    "recall@5": 1.0,
+    "hit@5": 1.0,
+    "recall@10": 1.0,
+    "hit@10": 1.0
+   },
+   {
+    "question": "What results do the arrhythmia warning and glucose forecasting studies report?",
+    "gold": [
+     "p05",
+     "p06"
+    ],
+    "cited": [],
+    "answered": false,
+    "answer_recall": 0.0,
+    "answer_precision": 0.0,
+    "recall@3": 1.0,
+    "hit@3": 1.0,
+    "recall@5": 1.0,
+    "hit@5": 1.0,
+    "recall@10": 1.0,
+    "hit@10": 1.0
+   },
+   {
+    "question": "How do FlakeFinder and PatchRank support software developers?",
+    "gold": [
+     "p07",
+     "p08"
+    ],
+    "cited": [],
+    "answered": false,
+    "answer_recall": 0.0,
+    "answer_precision": 0.0,
+    "recall@3": 0.5,
+    "hit@3": 1.0,
+    "recall@5": 1.0,
+    "hit@5": 1.0,
+    "recall@10": 1.0,
+    "hit@10": 1.0
+   },
+   {
+    "question": "Compare the data mined for flaky tests and for code review comments.",
+    "gold": [
+     "p07",
+     "p08"
+    ],
+    "cited": [
+     "p07",
+     "p08"
+    ],
+    "answered": true,
+    "answer_recall": 1.0,
+    "answer_precision": 1.0,
+    "recall@3": 1.0,
+    "hit@3": 1.0,
+    "recall@5": 1.0,
+    "hit@5": 1.0,
+    "recall@10": 1.0,
+    "hit@10": 1.0
+   },
+   {
+    "question": "How do the orchard yield and irrigation scheduling papers help growers?",
+    "gold": [
+     "p09",
+     "p10"
+    ],
+    "cited": [],
+    "answered": false,
+    "answer_recall": 0.0,
+    "answer_precision": 0.0,
+    "recall@3": 1.0,
+    "hit@3": 1.0,
+    "recall@5": 1.0,
+    "hit@5": 1.0,
+    "recall@10": 1.0,
+    "hit@10": 1.0
+   },
+   {
+    "question": "Compare the evaluation measures of CanopyCount and SoilSense.",
+    "gold": [
+     "p09",
+     "p10"
+    ],
+    "cited": [
+     "p09",
+     "p10"
+    ],
+    "answered": true,
+    "answer_recall": 1.0,
+    "answer_precision": 1.0,
+    "recall@3": 0.5,
+    "hit@3": 1.0,
+    "recall@5": 1.0,
+    "hit@5": 1.0,
+    "recall@10": 1.0,
+    "hit@10": 1.0
+   }
+  ],
+  "refusals": [
+   {
+    "question": "What was the annotation cost in dollars for the CoreScan corpus?",
+    "refused": true,
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. Related passages were found, but the uploaded papers never mention: annotation, cost, dollar."
+   },
+   {
+    "question": "What is the inference latency of StrataFormer in milliseconds?",
+    "refused": true,
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. Related passages were found, but the uploaded papers never mention: inferenc, latency."
+   },
+   {
+    "question": "How much funding did the LinguaPrune project receive?",
+    "refused": true,
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. Related passages were found, but the uploaded papers never mention: fund."
+   },
+   {
+    "question": "What dropout rate does BridgeBERT use?",
+    "refused": true,
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. Related passages were found, but the uploaded papers never mention: dropout."
+   },
+   {
+    "question": "What is the battery life of the PulseGuard watch?",
+    "refused": true,
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. Related passages were found, but the uploaded papers never mention: battery, life."
+   },
+   {
+    "question": "What is the average age of the GlucoCast patients?",
+    "refused": true,
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. Related passages were found, but the uploaded papers never mention: averag, age."
+   },
+   {
+    "question": "Which continuous integration vendor hosts the FlakeFinder projects?",
+    "refused": true,
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. Related passages were found, but the uploaded papers never mention: integration, vendor, host."
+   },
+   {
+    "question": "How many reviewers annotated the PatchRank comments?",
+    "refused": true,
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. Related passages were found, but no single paper in the retrieved results covers all key terms of the question."
+   },
+   {
+    "question": "What is the purchase price of the drone used by CanopyCount?",
+    "refused": true,
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. Related passages were found, but the uploaded papers never mention: purchas, pric."
+   },
+   {
+    "question": "Which sensor brand does SoilSense recommend?",
+    "refused": true,
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. Related passages were found, but the uploaded papers never mention: brand, recommend."
+   },
+   {
+    "question": "What ImageNet top-1 accuracy does GraniteNet obtain?",
+    "refused": true,
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. Related passages were found, but the uploaded papers never mention: imagenet, top, accuracy."
+   },
+   {
+    "question": "What is the BLEU score of StrataFormer?",
+    "refused": true,
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. Related passages were found, but the uploaded papers never mention: bleu."
+   },
+   {
+    "question": "How does LinguaPrune perform on Swahili?",
+    "refused": true,
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. Related passages were found, but the uploaded papers never mention: perform, swahili."
+   },
+   {
+    "question": "What is BridgeBERT's score on the SQuAD benchmark?",
+    "refused": true,
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. Related passages were found, but the uploaded papers never mention: squad."
+   },
+   {
+    "question": "What AUROC does PulseGuard report on the MIMIC database?",
+    "refused": true,
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. Related passages were found, but the uploaded papers never mention: auroc, mimic, databas."
+   },
+   {
+    "question": "How accurate is GlucoCast for type 2 diabetes patients taking metformin?",
+    "refused": true,
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. Related passages were found, but the uploaded papers never mention: accurat, diabet, taking, metformin."
+   },
+   {
+    "question": "What precision does FlakeFinder reach on Python projects?",
+    "refused": true,
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. Related passages were found, but the uploaded papers never mention: python."
+   },
+   {
+    "question": "How does PatchRank perform on the Linux kernel mailing list?",
+    "refused": true,
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. Related passages were found, but the uploaded papers never mention: perform, linux, kernel, mail."
+   },
+   {
+    "question": "What is the yield error of CanopyCount for mango trees?",
+    "refused": false,
+    "answer": "Based on the retrieved passages from the uploaded papers:\n- CanopyCount: Estimating Orchard Yield from Drone Imagery Elena Petrova, Bilal Ahmed Published 2020 Abstract Growers estimate fruit yield by sampling a few trees, which gives large errors. The goal of this research is to estimate apricot yield for whole orchards from the air. [CanopyCount: Estimating Orchard Yield from Drone Imagery, p. 1]\n- 3 Method CanopyCount counts visible fruit with a detector and corrects for occlusion with a per-tree regression. [CanopyCount: Estimating Orchard Yield from Drone Imagery, p. 2]\n- 4 Data Imagery covers 2,406 apricot trees across five orchards in two harvest seasons. 5 Evaluation We report mean absolute percentage error. [CanopyCount: Estimating Orchard Yield from Drone Imagery, p. 2]\n- 6 Results CanopyCount estimates yield with a mean absolute percentage error of 9.4 percent. [CanopyCount: Estimating Orchard Yield from Drone Imagery, p. 3]"
+   },
+   {
+    "question": "What water saving did SoilSense measure in field trials in Spain?",
+    "refused": true,
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. Related passages were found, but the uploaded papers never mention: saving, trial, spain."
+   },
+   {
+    "question": "What is the boiling point of liquid nitrogen?",
+    "refused": true,
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. No sufficiently relevant passages were retrieved."
+   },
+   {
+    "question": "Who won the 2018 football World Cup?",
+    "refused": true,
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. No sufficiently relevant passages were retrieved."
+   },
+   {
+    "question": "How is the Higgs boson detected?",
+    "refused": true,
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. No sufficiently relevant passages were retrieved."
+   },
+   {
+    "question": "What is the recommended dose of ibuprofen for adults?",
+    "refused": true,
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. No sufficiently relevant passages were retrieved."
+   },
+   {
+    "question": "Which protocol secures web traffic with certificates?",
+    "refused": true,
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. No sufficiently relevant passages were retrieved."
+   },
+   {
+    "question": "What are the causes of the French Revolution?",
+    "refused": true,
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. No sufficiently relevant passages were retrieved."
+   },
+   {
+    "question": "How do black holes emit Hawking radiation?",
+    "refused": true,
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. No sufficiently relevant passages were retrieved."
+   },
+   {
+    "question": "What interest rate did the central bank set?",
+    "refused": true,
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. No sufficiently relevant passages were retrieved."
+   },
+   {
+    "question": "How is sourdough starter maintained?",
+    "refused": true,
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. No sufficiently relevant passages were retrieved."
+   },
+   {
+    "question": "What is the capital of Mongolia?",
+    "refused": true,
+    "answer": "Insufficient evidence in the uploaded papers to answer this question. No sufficiently relevant passages were retrieved."
+   }
+  ],
+  "summaries": [
+   {
+    "paper": "p01",
+    "field": "problem",
+    "value": "Interest in this area has grown quickly, yet practical tools remain scarce and reports are hard to reproduce. [p. 1]",
+    "expected_present": true,
+    "filled": true,
+    "correct": false,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p01",
+    "field": "objective",
+    "value": "The objective of this paper is to detect hairline fractures in drill core images automatically. [p. 1]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p01",
+    "field": "method",
+    "value": "We propose GraniteNet, a network that applies sparse dilated convolutions followed by a ridge attention gate. GraniteNet was trained with the Lion optimizer using a learning rate of 0.0004 and a batch size of 24. [p. 2]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p01",
+    "field": "dataset",
+    "value": "We use the CoreScan corpus, which contains 18,450 annotated drill core photographs from seven boreholes. [p. 2]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p01",
+    "field": "results",
+    "value": "GraniteNet reaches a boundary F1 score of 0.873, compared with 0.791 for a standard U-Net baseline. [p. 3]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p01",
+    "field": "limitations",
+    "value": "A limitation of our study is that wet core surfaces produce specular glare that causes false detections. [p. 3]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p02",
+    "field": "problem",
+    "value": "Interest in this area has grown quickly, yet practical tools remain scarce and reports are hard to reproduce. [p. 1]",
+    "expected_present": true,
+    "filled": true,
+    "correct": false,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p02",
+    "field": "objective",
+    "value": "Our goal is to segment sedimentary layers along the full depth of a borehole. [p. 1]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p02",
+    "field": "method",
+    "value": "We propose StrataFormer, a transformer that uses depth-aware positional encoding and a boundary refinement head. Optimization used AdamW with a learning rate of 0.0001, a batch size of 8 and 60 epochs. [p. 2]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p02",
+    "field": "dataset",
+    "value": "Experiments are run on the SedLayer benchmark, a collection of 6,320 borehole image strips. [p. 2]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p02",
+    "field": "results",
+    "value": "StrataFormer obtains a mean intersection over union of 68.4 percent, ahead of the 61.9 percent of DeepLab. [p. 3]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p02",
+    "field": "limitations",
+    "value": "The main limitation is that the model was only evaluated on siliciclastic basins and may not transfer to carbonate rock. [p. 3]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p03",
+    "field": "problem",
+    "value": "Interest in this area has grown quickly, yet practical tools remain scarce and reports are hard to reproduce. [p. 1]",
+    "expected_present": true,
+    "filled": true,
+    "correct": false,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p03",
+    "field": "objective",
+    "value": "This study aims to shrink translation models for low-resource languages without losing quality. [p. 1]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p03",
+    "field": "method",
+    "value": "LinguaPrune removes unused subword embeddings and then fine-tunes the remaining weights with back-translation. Fine-tuning runs for 40,000 steps with a warmup of 2,000 steps. [p. 2]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p03",
+    "field": "dataset",
+    "value": "The evaluation data is the HillTongues parallel corpus of 212,000 sentence pairs covering Balti and Shina. [p. 2]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p03",
+    "field": "results",
+    "value": "The pruned model is 57 percent smaller and scores 46.2 chrF, only 0.6 points below the full model. [p. 3]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p03",
+    "field": "limitations",
+    "value": "A key limitation is that code-switched sentences are frequently mistranslated after pruning. [p. 3]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p04",
+    "field": "problem",
+    "value": "Interest in this area has grown quickly, yet practical tools remain scarce and reports are hard to reproduce. [p. 1]",
+    "expected_present": true,
+    "filled": true,
+    "correct": false,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p04",
+    "field": "objective",
+    "value": "We aim to pretrain a useful encoder for mountain languages by pivoting through a related larger language. [p. 1]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p04",
+    "field": "method",
+    "value": "BridgeBERT interleaves pivot-language and target-language sentences and masks 20 percent of tokens. Pretraining lasts 12 epochs with a batch size of 64. [p. 2]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p04",
+    "field": "dataset",
+    "value": "Not found in paper",
+    "expected_present": true,
+    "filled": false,
+    "correct": false,
+    "supported": null,
+    "citations_verbatim": []
+   },
+   {
+    "paper": "p04",
+    "field": "results",
+    "value": "On named entity recognition BridgeBERT attains an F1 of 71.5, against 63.0 for a multilingual baseline. [p. 3]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p04",
+    "field": "limitations",
+    "value": "One limitation is that the approach depends on the pivot language sharing the same script. [p. 3]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p05",
+    "field": "problem",
+    "value": "Interest in this area has grown quickly, yet practical tools remain scarce and reports are hard to reproduce. [p. 1]",
+    "expected_present": true,
+    "filled": true,
+    "correct": false,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p05",
+    "field": "objective",
+    "value": "The aim of this work is to flag arrhythmia episodes from continuous wrist photoplethysmography. [p. 1]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p05",
+    "field": "method",
+    "value": "PulseGuard combines a temporal convolutional network with a motion artefact filter driven by accelerometer readings. The network was trained for 90 epochs using focal loss. [p. 2]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p05",
+    "field": "dataset",
+    "value": "Not found in paper",
+    "expected_present": true,
+    "filled": false,
+    "correct": false,
+    "supported": null,
+    "citations_verbatim": []
+   },
+   {
+    "paper": "p05",
+    "field": "results",
+    "value": "6 Results PulseGuard achieves a sensitivity of 92.1 percent and a specificity of 88.7 percent. [p. 3]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p05",
+    "field": "limitations",
+    "value": "A limitation is that participants with darker skin tones were under-represented in the cohort. [p. 3]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p06",
+    "field": "problem",
+    "value": "Interest in this area has grown quickly, yet practical tools remain scarce and reports are hard to reproduce. [p. 1]",
+    "expected_present": true,
+    "filled": true,
+    "correct": false,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p06",
+    "field": "objective",
+    "value": "This paper aims to forecast overnight glucose levels thirty minutes ahead. [p. 1]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p06",
+    "field": "method",
+    "value": "GlucoCast is a two-layer gated recurrent unit that receives insulin dose, carbohydrate intake and prior glucose. Models were fitted with a learning rate of 0.002 and early stopping after 15 stagnant epochs. [p. 2]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p06",
+    "field": "dataset",
+    "value": "Not found in paper",
+    "expected_present": true,
+    "filled": false,
+    "correct": false,
+    "supported": null,
+    "citations_verbatim": []
+   },
+   {
+    "paper": "p06",
+    "field": "results",
+    "value": "GlucoCast reduces root mean squared error to 14.3 mg/dL from 18.9 mg/dL for linear autoregression. [p. 3]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p06",
+    "field": "limitations",
+    "value": "The principal limitation is that exercise was not recorded and therefore could not be modelled. [p. 3]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p07",
+    "field": "problem",
+    "value": "Interest in this area has grown quickly, yet practical tools remain scarce and reports are hard to reproduce. [p. 1]",
+    "expected_present": true,
+    "filled": true,
+    "correct": false,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p07",
+    "field": "objective",
+    "value": "Our objective is to predict which tests will become flaky before they disrupt a build. [p. 1]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p07",
+    "field": "method",
+    "value": "FlakeFinder trains a gradient boosted tree on 31 features mined from commit history and test logs. The booster uses 500 trees with a maximum depth of 6. [p. 2]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p07",
+    "field": "dataset",
+    "value": "Not found in paper",
+    "expected_present": true,
+    "filled": false,
+    "correct": false,
+    "supported": null,
+    "citations_verbatim": []
+   },
+   {
+    "paper": "p07",
+    "field": "results",
+    "value": "6 Results FlakeFinder reaches a precision of 0.81 and a recall of 0.67 on unseen projects. [p. 3]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p07",
+    "field": "limitations",
+    "value": "A limitation is that the findings are restricted to Java and may not hold for dynamically typed languages. [p. 3]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p08",
+    "field": "problem",
+    "value": "Interest in this area has grown quickly, yet practical tools remain scarce and reports are hard to reproduce. [p. 1]",
+    "expected_present": true,
+    "filled": true,
+    "correct": false,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p08",
+    "field": "objective",
+    "value": "This paper describes the design, the evidence and the remaining gaps. [p. 1]",
+    "expected_present": true,
+    "filled": true,
+    "correct": false,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p08",
+    "field": "method",
+    "value": "PatchRank fine-tunes a small code encoder with a pairwise ranking loss. Fine-tuning used 5 epochs and a margin of 0.3 in the ranking loss. [p. 2]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p08",
+    "field": "dataset",
+    "value": "Not found in paper",
+    "expected_present": true,
+    "filled": false,
+    "correct": false,
+    "supported": null,
+    "citations_verbatim": []
+   },
+   {
+    "paper": "p08",
+    "field": "results",
+    "value": "PatchRank achieves a mean reciprocal rank of 0.742, improving on the 0.558 of chronological order. [p. 3]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p08",
+    "field": "limitations",
+    "value": "An important limitation is that the labels come from a single company and reflect its review culture. [p. 3]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p09",
+    "field": "problem",
+    "value": "Interest in this area has grown quickly, yet practical tools remain scarce and reports are hard to reproduce. [p. 1]",
+    "expected_present": true,
+    "filled": true,
+    "correct": false,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p09",
+    "field": "objective",
+    "value": "The goal of this research is to estimate apricot yield for whole orchards from the air. [p. 1]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p09",
+    "field": "method",
+    "value": "CanopyCount counts visible fruit with a detector and corrects for occlusion with a per-tree regression. The detector was trained on image tiles of 640 pixels for 120 epochs. [p. 2]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p09",
+    "field": "dataset",
+    "value": "The detector was trained on image tiles of 640 pixels for 120 epochs. [p. 2]",
+    "expected_present": true,
+    "filled": true,
+    "correct": false,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p09",
+    "field": "results",
+    "value": "CanopyCount: Estimating Orchard Yield from Drone Imagery Elena Petrova, Bilal Ahmed Published 2020 Growers estimate fruit yield by sampling a few trees, which gives large errors. [p. 1]",
+    "expected_present": true,
+    "filled": true,
+    "correct": false,
+    "supported": 0.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p09",
+    "field": "limitations",
+    "value": "Not found in paper",
+    "expected_present": false,
+    "filled": false,
+    "correct": true,
+    "supported": null,
+    "citations_verbatim": []
+   },
+   {
+    "paper": "p10",
+    "field": "problem",
+    "value": "Interest in this area has grown quickly, yet practical tools remain scarce and reports are hard to reproduce. [p. 1]",
+    "expected_present": true,
+    "filled": true,
+    "correct": false,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p10",
+    "field": "objective",
+    "value": "This work seeks to characterise when threshold-based irrigation is provably water optimal. [p. 1]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p10",
+    "field": "method",
+    "value": "SoilSense models soil moisture as a controlled stochastic process and derives a threshold policy. The analysis assumes a drainage coefficient of 0.12 per day. [p. 2]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p10",
+    "field": "dataset",
+    "value": "Not found in paper",
+    "expected_present": false,
+    "filled": false,
+    "correct": true,
+    "supported": null,
+    "citations_verbatim": []
+   },
+   {
+    "paper": "p10",
+    "field": "results",
+    "value": "We prove that the threshold policy lowers expected water use by up to 23 percent relative to a fixed calendar. [pp. 2-3]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p10",
+    "field": "limitations",
+    "value": "A limitation of the analysis is that rainfall is assumed to be independent from day to day. [p. 3]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   }
+  ],
+  "comparisons": [
+   {
+    "paper": "p01",
+    "field": "objective",
+    "value": "The objective of this paper is to detect hairline fractures in drill core images automatically. [p. 1]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p02",
+    "field": "objective",
+    "value": "Our goal is to segment sedimentary layers along the full depth of a borehole. [p. 1]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p01",
+    "field": "method",
+    "value": "We propose GraniteNet, a network that applies sparse dilated convolutions followed by a ridge attention gate. GraniteNet was trained with the Lion optimizer using a learning rate of 0.0004 and a batch size of 24. [p. 2]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p02",
+    "field": "method",
+    "value": "We propose StrataFormer, a transformer that uses depth-aware positional encoding and a boundary refinement head. Optimization used AdamW with a learning rate of 0.0001, a batch size of 8 and 60 epochs. [p. 2]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p01",
+    "field": "dataset",
+    "value": "We use the CoreScan corpus, which contains 18,450 annotated drill core photographs from seven boreholes. [p. 2]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p02",
+    "field": "dataset",
+    "value": "Experiments are run on the SedLayer benchmark, a collection of 6,320 borehole image strips. [p. 2]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p01",
+    "field": "metric",
+    "value": "Performance is measured with boundary F1 score. [p. 2]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p02",
+    "field": "metric",
+    "value": "Not specified",
+    "expected_present": true,
+    "filled": false,
+    "correct": false,
+    "supported": null,
+    "citations_verbatim": []
+   },
+   {
+    "paper": "p01",
+    "field": "results",
+    "value": "GraniteNet reaches a boundary F1 score of 0.873, compared with 0.791 for a standard U-Net baseline. [p. 3]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p02",
+    "field": "results",
+    "value": "StrataFormer obtains a mean intersection over union of 68.4 percent, ahead of the 61.9 percent of DeepLab. [p. 3]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p01",
+    "field": "limitations",
+    "value": "A limitation of our study is that wet core surfaces produce specular glare that causes false detections. [p. 3]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p02",
+    "field": "limitations",
+    "value": "The main limitation is that the model was only evaluated on siliciclastic basins and may not transfer to carbonate rock. [p. 3]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p03",
+    "field": "objective",
+    "value": "This study aims to shrink translation models for low-resource languages without losing quality. [p. 1]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p04",
+    "field": "objective",
+    "value": "We aim to pretrain a useful encoder for mountain languages by pivoting through a related larger language. [p. 1]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p03",
+    "field": "method",
+    "value": "LinguaPrune removes unused subword embeddings and then fine-tunes the remaining weights with back-translation. Fine-tuning runs for 40,000 steps with a warmup of 2,000 steps. [p. 2]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p04",
+    "field": "method",
+    "value": "BridgeBERT interleaves pivot-language and target-language sentences and masks 20 percent of tokens. Pretraining lasts 12 epochs with a batch size of 64. [p. 2]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p03",
+    "field": "dataset",
+    "value": "The evaluation data is the HillTongues parallel corpus of 212,000 sentence pairs covering Balti and Shina. [p. 2]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p04",
+    "field": "dataset",
+    "value": "Not specified",
+    "expected_present": true,
+    "filled": false,
+    "correct": false,
+    "supported": null,
+    "citations_verbatim": []
+   },
+   {
+    "paper": "p03",
+    "field": "metric",
+    "value": "Not specified",
+    "expected_present": true,
+    "filled": false,
+    "correct": false,
+    "supported": null,
+    "citations_verbatim": []
+   },
+   {
+    "paper": "p04",
+    "field": "metric",
+    "value": "We evaluate named entity recognition with entity-level F1. [p. 2]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p03",
+    "field": "results",
+    "value": "The pruned model is 57 percent smaller and scores 46.2 chrF, only 0.6 points below the full model. [p. 3]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p04",
+    "field": "results",
+    "value": "On named entity recognition BridgeBERT attains an F1 of 71.5, against 63.0 for a multilingual baseline. [p. 3]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p03",
+    "field": "limitations",
+    "value": "A key limitation is that code-switched sentences are frequently mistranslated after pruning. [p. 3]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p04",
+    "field": "limitations",
+    "value": "One limitation is that the approach depends on the pivot language sharing the same script. [p. 3]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p05",
+    "field": "objective",
+    "value": "The aim of this work is to flag arrhythmia episodes from continuous wrist photoplethysmography. [p. 1]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p06",
+    "field": "objective",
+    "value": "This paper aims to forecast overnight glucose levels thirty minutes ahead. [p. 1]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p05",
+    "field": "method",
+    "value": "PulseGuard combines a temporal convolutional network with a motion artefact filter driven by accelerometer readings. The network was trained for 90 epochs using focal loss. [p. 2]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p06",
+    "field": "method",
+    "value": "GlucoCast is a two-layer gated recurrent unit that receives insulin dose, carbohydrate intake and prior glucose. Models were fitted with a learning rate of 0.002 and early stopping after 15 stagnant epochs. [p. 2]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p05",
+    "field": "dataset",
+    "value": "Not specified",
+    "expected_present": true,
+    "filled": false,
+    "correct": false,
+    "supported": null,
+    "citations_verbatim": []
+   },
+   {
+    "paper": "p06",
+    "field": "dataset",
+    "value": "Not specified",
+    "expected_present": true,
+    "filled": false,
+    "correct": false,
+    "supported": null,
+    "citations_verbatim": []
+   },
+   {
+    "paper": "p05",
+    "field": "metric",
+    "value": "Not specified",
+    "expected_present": true,
+    "filled": false,
+    "correct": false,
+    "supported": null,
+    "citations_verbatim": []
+   },
+   {
+    "paper": "p06",
+    "field": "metric",
+    "value": "Not specified",
+    "expected_present": true,
+    "filled": false,
+    "correct": false,
+    "supported": null,
+    "citations_verbatim": []
+   },
+   {
+    "paper": "p05",
+    "field": "results",
+    "value": "6 Results PulseGuard achieves a sensitivity of 92.1 percent and a specificity of 88.7 percent. [p. 3]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p06",
+    "field": "results",
+    "value": "GlucoCast reduces root mean squared error to 14.3 mg/dL from 18.9 mg/dL for linear autoregression. [p. 3]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p05",
+    "field": "limitations",
+    "value": "A limitation is that participants with darker skin tones were under-represented in the cohort. [p. 3]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p06",
+    "field": "limitations",
+    "value": "The principal limitation is that exercise was not recorded and therefore could not be modelled. [p. 3]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p07",
+    "field": "objective",
+    "value": "Our objective is to predict which tests will become flaky before they disrupt a build. [p. 1]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p08",
+    "field": "objective",
+    "value": "This paper describes the design, the evidence and the remaining gaps. [p. 1]",
+    "expected_present": true,
+    "filled": true,
+    "correct": false,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p07",
+    "field": "method",
+    "value": "FlakeFinder trains a gradient boosted tree on 31 features mined from commit history and test logs. The booster uses 500 trees with a maximum depth of 6. [p. 2]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p08",
+    "field": "method",
+    "value": "PatchRank fine-tunes a small code encoder with a pairwise ranking loss. Fine-tuning used 5 epochs and a margin of 0.3 in the ranking loss. [p. 2]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p07",
+    "field": "dataset",
+    "value": "Not specified",
+    "expected_present": true,
+    "filled": false,
+    "correct": false,
+    "supported": null,
+    "citations_verbatim": []
+   },
+   {
+    "paper": "p08",
+    "field": "dataset",
+    "value": "Not specified",
+    "expected_present": true,
+    "filled": false,
+    "correct": false,
+    "supported": null,
+    "citations_verbatim": []
+   },
+   {
+    "paper": "p07",
+    "field": "metric",
+    "value": "6 Results FlakeFinder reaches a precision of 0.81 and a recall of 0.67 on unseen projects. [p. 3]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p08",
+    "field": "metric",
+    "value": "Not specified",
+    "expected_present": true,
+    "filled": false,
+    "correct": false,
+    "supported": null,
+    "citations_verbatim": []
+   },
+   {
+    "paper": "p07",
+    "field": "results",
+    "value": "6 Results FlakeFinder reaches a precision of 0.81 and a recall of 0.67 on unseen projects. [p. 3]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p08",
+    "field": "results",
+    "value": "PatchRank achieves a mean reciprocal rank of 0.742, improving on the 0.558 of chronological order. [p. 3]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p07",
+    "field": "limitations",
+    "value": "A limitation is that the findings are restricted to Java and may not hold for dynamically typed languages. [p. 3]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p08",
+    "field": "limitations",
+    "value": "An important limitation is that the labels come from a single company and reflect its review culture. [p. 3]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p09",
+    "field": "objective",
+    "value": "The goal of this research is to estimate apricot yield for whole orchards from the air. [p. 1]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p10",
+    "field": "objective",
+    "value": "This work seeks to characterise when threshold-based irrigation is provably water optimal. [p. 1]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p09",
+    "field": "method",
+    "value": "CanopyCount counts visible fruit with a detector and corrects for occlusion with a per-tree regression. The detector was trained on image tiles of 640 pixels for 120 epochs. [p. 2]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p10",
+    "field": "method",
+    "value": "SoilSense models soil moisture as a controlled stochastic process and derives a threshold policy. The analysis assumes a drainage coefficient of 0.12 per day. [p. 2]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p09",
+    "field": "dataset",
+    "value": "The detector was trained on image tiles of 640 pixels for 120 epochs. [p. 2]",
+    "expected_present": true,
+    "filled": true,
+    "correct": false,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p10",
+    "field": "dataset",
+    "value": "Not specified",
+    "expected_present": false,
+    "filled": false,
+    "correct": true,
+    "supported": null,
+    "citations_verbatim": []
+   },
+   {
+    "paper": "p09",
+    "field": "metric",
+    "value": "Not specified",
+    "expected_present": true,
+    "filled": false,
+    "correct": false,
+    "supported": null,
+    "citations_verbatim": []
+   },
+   {
+    "paper": "p10",
+    "field": "metric",
+    "value": "Not specified",
+    "expected_present": true,
+    "filled": false,
+    "correct": false,
+    "supported": null,
+    "citations_verbatim": []
+   },
+   {
+    "paper": "p09",
+    "field": "results",
+    "value": "CanopyCount: Estimating Orchard Yield from Drone Imagery Elena Petrova, Bilal Ahmed Published 2020 Growers estimate fruit yield by sampling a few trees, which gives large errors. [p. 1]",
+    "expected_present": true,
+    "filled": true,
+    "correct": false,
+    "supported": 0.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p10",
+    "field": "results",
+    "value": "We prove that the threshold policy lowers expected water use by up to 23 percent relative to a fixed calendar. [pp. 2-3]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   },
+   {
+    "paper": "p09",
+    "field": "limitations",
+    "value": "Not specified",
+    "expected_present": false,
+    "filled": false,
+    "correct": true,
+    "supported": null,
+    "citations_verbatim": []
+   },
+   {
+    "paper": "p10",
+    "field": "limitations",
+    "value": "A limitation of the analysis is that rainfall is assumed to be independent from day to day. [p. 3]",
+    "expected_present": true,
+    "filled": true,
+    "correct": true,
+    "supported": 1.0,
+    "citations_verbatim": [
+     true
+    ]
+   }
+  ]
+ }
+}

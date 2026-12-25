@@ -6,11 +6,9 @@ RPIA is a local assistant for a personal library of academic papers. Upload PDFs
 ask questions answered from retrieved passages with page citations, generate structured summaries, and compare
 papers. It was built to the brief of *AI/ML Internship Project 3*. The brief itself is not in this repository.
 
-> **Submission status: NOT READY TO SUBMIT** (round 5). The application runs end to end and its 414 offline tests
-> pass. Two core behaviours fail on the evidence: the answer gate does not refuse several unanswerable questions, and
-> cross-paper retrieval missed the gold paper in both fresh multi-paper cases. Answer correctness, summary accuracy and
-> comparison accuracy have not been measured against human-verified ground truth. See
-> [`docs/SUBMISSION_READINESS.md`](docs/SUBMISSION_READINESS.md) for every item and its evidence.
+> **Status (final audit, 25 December 2026):** runs and passes its tests, with significant accuracy limits. See
+> [feature status](FINAL_FEATURE_STATUS.md), [accuracy](FINAL_ACCURACY_REPORT.md) and [audit](FINAL_PROJECT_AUDIT.md).
+> Answer and citation correctness have never been human-verified.
 
 ## Features
 
@@ -73,11 +71,11 @@ The interface is at `http://localhost:8501` and the API reference at `http://127
 ## Testing
 
 ```bash
-pytest                   # offline suite: 426 passed, 2 expected xfails (round 6)
+pytest                   # offline suite: 439 passed, 2 expected xfails
 pytest -m integration    # real local embedding model; downloads it on first use: 1 passed
 ```
 
-## Evaluation (round 6)
+## Earlier evaluation (round 6, before the final audit)
 
 Measured on the ten original research papers (217 pages). Charts are in `docs/evidence/visualizations/`.
 
