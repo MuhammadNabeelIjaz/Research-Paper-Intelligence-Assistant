@@ -1,0 +1,11 @@
+file,pages,chunks,upload_extract_chunk_index_seconds,status
+01_Adam_Optimizer.pdf,15,70,13.27,ready
+02_Trees_vs_Deep_Learning.pdf,33,125,18.34,ready
+03_BERT.pdf,16,122,14.39,ready
+04_Lost_in_the_Middle.pdf,18,124,16.64,ready
+05_Deep_Residual_Learning.pdf,12,102,16.39,ready
+06_Retrieval_Augmented_Generation.pdf,19,133,14.5,ready
+07_RAG_Survey.pdf,21,158,15.36,ready
+08_SWE_bench.pdf,52,243,36.86,ready
+09_ML_Cardiovascular_Risk.pdf,14,98,14.59,ready
+10_Pneumonia_Generalization.pdf,17,133,16.53,ready

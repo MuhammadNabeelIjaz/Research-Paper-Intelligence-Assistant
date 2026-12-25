@@ -120,7 +120,7 @@ class GeminiEmbeddingProvider:
     def __init__(
         self,
         api_key: str,
-        model: str = "text-embedding-004",
+        model: str = "gemini-embedding-001",
         timeout_seconds: float = 30.0,
     ) -> None:
         if not api_key:
@@ -176,6 +176,6 @@ def create_embedding_provider(
     if normalized == "gemini":
         return GeminiEmbeddingProvider(
             api_key=api_key or "",
-            model=model if model != "all-MiniLM-L6-v2" else "text-embedding-004",
+            model=model if model != "all-MiniLM-L6-v2" else "gemini-embedding-001",
         )
     raise EmbeddingError(f"Unsupported embedding provider: '{provider}'.")

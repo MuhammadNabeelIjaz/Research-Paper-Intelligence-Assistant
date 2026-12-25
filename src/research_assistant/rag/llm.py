@@ -29,7 +29,7 @@ class GeminiLLMProvider:
     def __init__(
         self,
         api_key: str,
-        model: str = "gemini-2.0-flash",
+        model: str = "gemini-3.6-flash",
         timeout_seconds: float = 45.0,
     ) -> None:
         if not api_key:
@@ -173,7 +173,7 @@ def create_llm_provider(
     if normalized == "extractive":
         return GroundedExtractiveFallbackProvider()
     if normalized == "gemini":
-        return GeminiLLMProvider(api_key=api_key or "", model=model or "gemini-2.0-flash")
+        return GeminiLLMProvider(api_key=api_key or "", model=model or "gemini-3.6-flash")
     if normalized == "groq":
         return OpenAICompatibleLLMProvider(
             api_key=api_key or "",

@@ -236,3 +236,20 @@ Thumbs.db
 !tests/fixtures/*.pdf
 
 docs/evidence/screenshots/Graphs/*
+# Local-only runtime and tool output (round 5)
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+data/
+uploads/
+*.sqlite3
+*.db
+chroma/
+.streamlit/secrets.toml
+*.log
+__pycache__/
+.pytest_cache/
+
+# Superseded material: kept on disk and in the final ZIP, not tracked
+archive/

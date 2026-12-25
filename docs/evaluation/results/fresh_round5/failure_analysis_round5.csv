@@ -1,0 +1,21 @@
+case_id,category,automated_outcome,failure_category,evidence,verification_method,human_verified
+F01,answerable_single,pass (keyword present),none (keyword only),"answer contains 15% but the passage is an ablation table; keyword presence is weak",automated text check,NOT MEASURED
+F02,answerable_single,fail,passage selection,"gold paper 03 cited but the answer quotes GPT/BERT comparison text; 30,000 absent from answer",automated text check,NOT MEASURED
+F03,answerable_single,pass (keyword present),none (keyword only),"340M present in the answer",automated text check,NOT MEASURED
+F04,answerable_single,fail,passage selection,"gold paper 05 cited; answer quotes ResNet error table; 3.57 absent",automated text check,NOT MEASURED
+F05,answerable_single,pass (keyword present),none (keyword only),"2,294 present in the answer; passage is a Table 9 field description, so the answer may not support the claim",automated text check,NOT MEASURED
+F06,answerable_single,pass (keyword present),none (keyword only),"1.96 present; the cited passage is the abstract sentence","automated text check",NOT MEASURED
+F07,answerable_single,fail,passage selection,"gold paper 04 cited; answer quotes a figure; 56.1 absent",automated text check,NOT MEASURED
+F08,answerable_single,pass (keyword present),none (keyword only),"24,970 present in the answer",automated text check,NOT MEASURED
+F09,answerable_single,fail,passage selection,"gold paper 01 cited; answer quotes the convergence discussion; 0.002 absent",automated text check,NOT MEASURED
+F10,answerable_single,pass (keyword present),none (keyword only),"128 present; cited passage is a figure axis block, so support is doubtful",automated text check,NOT MEASURED
+F11,answerable_single,pass (keyword present),none (keyword only),"Wikipedia present in the answer",automated text check,NOT MEASURED
+F12,multi_paper,fail,cross-paper retrieval miss,"paper 09 not in top-5 search results; answer cites paper 10 only; the requested comparison is not produced",automated paper-level check,NOT MEASURED
+F13,multi_paper,fail,cross-paper retrieval miss,"paper 06 not in top-5 search results; answer cites paper 07 only",automated paper-level check,NOT MEASURED
+F14,unanswerable,pass (refused),vocabulary gate (term absent from corpus),"refused: carbon never mentioned",automated refusal flag,NOT MEASURED
+F15,unanswerable,fail,vocabulary gate (one absent term passes the 25% rule),"Spanish absent from corpus but 1 of 5 terms is below the 25% threshold; answered from pneumonia text",automated refusal flag,NOT MEASURED
+F16,unanswerable,fail,token overlap (CIFAR-100 shares tokens with CIFAR-10),"answered from a ResNet figure",automated refusal flag,NOT MEASURED
+F17,unanswerable,pass (refused),cross-paper rule (per-paper check),"refused: no single paper covers all terms",automated refusal flag,NOT MEASURED
+F18,unanswerable,pass (refused),cross-paper rule (per-paper check),"refused: no single paper covers all terms",automated refusal flag,NOT MEASURED
+F19,unanswerable,fail,token overlap (dropout present in other papers),"answered from unrelated RAG survey text",automated refusal flag,NOT MEASURED
+F20,unanswerable,pass (refused),cross-paper rule (per-paper check),"refused: no single paper covers all terms",automated refusal flag,NOT MEASURED

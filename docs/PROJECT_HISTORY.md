@@ -29,6 +29,22 @@ Do not delete the side branch or the archive ref: they hold the creation-time re
 An earlier packaging note records that a read-only check showed the public `main` at `80482da`. That differs from the
 local `origin/main`, so compare them before any push.
 
+## Revision on branch `fix/rpia-quality-improvements` (24 December 2026)
+
+- The owner's GitHub repository could not be attached to the working session, so the Git history above was not available
+  to the revision. The revision was made on a local copy of the submitted ZIP. Its first commit, `chore: import project ZIP
+  as baseline (no original Git history available)`, is an import of the package, not a record of development.
+- That local repository has a `main` branch with the baseline commit and a branch `fix/rpia-quality-improvements` with the
+  revision commit. The local repository's signing setting was turned off for that repository only, so the commits are
+  not signed.
+- Nothing was pushed or merged, and no history was rewritten. The owner's `main` and the reconstructed history described
+  above were not changed, because they are not in this package.
+- The commit timestamps are the real times of the work, not planned or reconstructed dates.
+- A later continuation request asked for a measured improvement loop on branch
+  `fix/rpia-continuous-quality-improvement`, created from the revision branch. That loop is blocked by missing research
+  papers, human-verified ground truth and a language-model key; see the continuous improvement log in
+  [testing and evaluation](TESTING_AND_EVALUATION.md#continuous-improvement-log-branch-fixrpia-continuous-quality-improvement).
+
 ## How the history was produced
 
 1. 42 commits (`c598147` to `b99bbf4`) were created from 00:51 to 02:28 UTC on 23 December, and `v0.1.0` was tagged.
@@ -202,7 +218,7 @@ implemented**.
 | 3 — Grounded Q&A | Implemented |
 | 4 — Structured summaries | Implemented |
 | 5 — Paper comparison | Implemented |
-| 6 — Quality and usability | Implemented; 374 offline tests and 1 real-model integration test passed on 23 December 2026. Accuracy is weak |
+| 6 — Quality and usability | Implemented; 374 offline tests and 1 real-model integration test passed on 23 December 2026 (branch: 391 offline tests). Accuracy is weak, and round-2 fixes are not re-judged |
 | 7 — Final demo and report | Report: [evaluation](TESTING_AND_EVALUATION.md#evaluation-round-1) and [architecture](ARCHITECTURE.md). No demo recording |
 
 ### 8. Testing and Evaluation
@@ -315,6 +331,18 @@ Integrating evaluation results is a separate stage that needs explicit authorisa
   personal data, or third-party material that may not be redistributed.
 - Evaluation scripts that are part of the project: a `feature/` branch.
 - Each defect found: confirm it first, then one `fix:` commit with a regression test on a `fix/` branch.
+
+## Round 5 and round 6 (24–25 December 2026)
+
+| Commit | Change |
+|---|---|
+| `0804b9f`, `4e3653e` | Round 5: evidence reorganisation and archive, visual groups, screenshots, readiness report |
+| `2bfba32` | Split run-on words in extracted text |
+| `3136815` | Match British/American spellings; record the single-absent-term limit |
+| `4af0bfe` | Per-paper cross-paper retrieval; refuse absent identifiers |
+| `c35409c` | Freeze the round-6 evaluation set before its first run |
+
+The commit closing round 6 adds results, charts, screenshots and documents, and stops tracking `archive/`.
 
 ## Documentation changes
 

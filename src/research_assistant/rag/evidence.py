@@ -9,6 +9,7 @@ limited to ``PROVIDER_MIN_SCORE``.
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 
@@ -28,6 +29,7 @@ STOPWORDS = frozenset(
     above below should shall may might must off per via vs versus""".split()
 )
 # Generic research vocabulary: matches almost every paper, so it carries no evidence of topical overlap.
+# The last line holds question-framing verbs (e.g. "where must the answer sit"), which are not topical.
 GENERIC_TERMS = frozenset(
     """paper papers study studies work works approach method methods model models result results show shows shown
     propose proposed present presents described describe authors author research achieve achieves achieved report
@@ -37,16 +39,46 @@ GENERIC_TERMS = frozenset(
     cite cites cited reference references build builds built wrote write written title titled document documents
     year years publish published prove proves behind note notes report reports give state states mention mentions
     differ differs difference describe describes name named first second third last largest highest lowest best
-    whether instruction instructions""".split()
+    whether instruction instructions
+    sit acknowledge imply newer suggest explain discuss assess indicate identify say tell""".split()
 )
 
 
-def stem(token: str) -> str:
-    t = token.lower()
-    for suf in ("ing", "ed", "es", "s"):
-        if len(t) > len(suf) + 3 and t.endswith(suf):
-            return t[: -len(suf)]
+_SPELLING_RE = re.compile(r"(isation|ise|iser|ising|ised|ises)$")
+
+
+def _normalise_spelling(t: str) -> str:
+    """Map British -is- spellings to the -iz- forms (tokeniser/tokenizer, normalise/normalize). Applied to question and paper tokens alike."""
+    if len(t) > 5 and _SPELLING_RE.search(t):
+        return _SPELLING_RE.sub(lambda m: {"isation": "ization", "ise": "ize", "iser": "izer", "ising": "izing", "ised": "ized", "ises": "izes"}[m.group(1)], t)
     return t
+
+
+def stem(token: str) -> str:
+    """A light suffix stripper applied identically to question and paper text.
+
+    ``-ies``/``-ied`` become ``-y`` (``studied`` meets ``study``). Words ending in ``ss``, ``us`` or ``is`` keep their ending, so ``assess`` and ``assesses`` share one
+    stem (the old rule turned ``assess`` into ``asses``). A trailing ``e`` is dropped so that ``propose``,
+    ``proposed`` and ``proposes`` meet at one stem.
+    """
+    t = _normalise_spelling(token.lower())
+    if len(t) > 6 and t.endswith("ing"):
+        base = t[:-3]
+    elif len(t) > 4 and t.endswith(("ies", "ied")):
+        base = t[:-3] + "y"  # studies, studied -> study; implies -> imply
+    elif len(t) > 5 and t.endswith("ed"):
+        base = t[:-2]
+    elif t.endswith(("ss", "us", "is")):
+        base = t
+    elif len(t) > 4 and t.endswith("es") and t[-3] in "sxz":
+        base = t[:-2]
+    elif len(t) > 3 and t.endswith("s"):
+        base = t[:-1]
+    else:
+        base = t
+    if len(base) > 4 and base.endswith("e"):
+        base = base[:-1]
+    return base
 
 
 GENERIC_STEMS = frozenset(stem(t) for t in GENERIC_TERMS)
@@ -128,6 +160,8 @@ def assess_question_evidence(
         return EvidenceAssessment(True, "no vocabulary check applied", None)
     missing = tuple(t for t in terms if t not in corpus_vocab)
     frac = len(missing) / len(terms)
+    # Round 6 tried "any absent term refuses": it over-refuses paraphrase verbs (e.g. "change" in a question
+    # answerable from "lowers"/"raised"), so the original threshold is kept. See the xfail in tests/test_absent_term_gate.py.
     if missing and (len(missing) >= 2 or frac >= ABSENT_TERM_FRACTION):
         return EvidenceAssessment(
             False,
@@ -136,6 +170,32 @@ def assess_question_evidence(
             missing,
         )
     return EvidenceAssessment(True, "terms present in the papers", round(1 - frac, 2), missing)
+
+
+# A letters-then-number identifier (CIFAR-100, GPT-3.5, ResNet152). content_terms drops bare numbers,
+# so "CIFAR-100" would otherwise be satisfied by "CIFAR-10" text.
+_IDENTIFIER_RE = re.compile(r"(?<![A-Za-z0-9])([A-Za-z]{2,})[-\u2010\u2011\u2013]?(\d+(?:\.\d+)?)(?![A-Za-z0-9])")
+
+
+_NOT_IDENTIFIERS = frozenset({"top", "hit", "recall", "precision", "table", "figure", "fig", "section", "page"})
+
+
+def missing_identifiers(question: str, texts: Iterable[str]) -> tuple[str, ...]:
+    """Identifiers named in the question that occur nowhere in the searched text (spacing/hyphen lenient)."""
+    wanted = {
+        m.group(0): re.compile(
+            rf"(?<![a-z]){re.escape(m.group(1).lower())}[\s\-\u2010\u2011\u2013_]*{re.escape(m.group(2))}(?!\d)"
+        )
+        for m in _IDENTIFIER_RE.finditer(question)
+        if m.group(1).lower() not in _NOT_IDENTIFIERS
+    }
+    for text in texts:
+        if not wanted:
+            break
+        lowered = unicodedata.normalize("NFKC", text).lower()
+        for name in [n for n, pattern in wanted.items() if pattern.search(lowered)]:
+            del wanted[name]
+    return tuple(wanted)
 
 
 _REFUSAL_RE = re.compile(
@@ -168,18 +228,45 @@ def looks_like_refusal(answer: str) -> bool:
     )
 
 
+def _focus_window(sentence: str, terms: Sequence[str], max_chars: int) -> str:
+    """A window of one over-long sentence centred on the first matched term, marked with ellipses."""
+    lower = sentence.lower()
+    hits = [lower.find(t) for t in terms if t and t in lower]
+    pos = min(hits) if hits else 0
+    width = max(1, max_chars - 6)  # room for the two ellipses
+    start = max(0, min(pos - width // 3, len(sentence) - width))
+    end = min(len(sentence), start + width)
+    body = sentence[start:end].strip()
+    return ("..." if start > 0 else "") + body + ("..." if end < len(sentence) else "")
+
+
 def best_sentences(text: str, terms: Sequence[str], *, max_sentences: int = 3, max_chars: int = 400) -> str:
-    """Pick the sentences of ``text`` that best overlap the question terms (extractive Q&A)."""
-    sentences = [s.strip() for s in _SENT_SPLIT_RE.split(" ".join(text.split("\n\n"))) if s and s.strip()]
+    """Pick the sentences of ``text`` that best overlap the question terms (extractive Q&A).
+
+    Sentences are added in score order while they fit the ``max_chars`` budget, and the chosen ones are
+    returned in document order. A selected sentence is never cut off at the end; only a single sentence
+    longer than the whole budget is reduced to a window around the matched term.
+    """
+    sentences = [" ".join(s.split()) for s in _SENT_SPLIT_RE.split(" ".join(text.split("\n\n"))) if s and s.strip()]
     if not sentences:
         return " ".join(text.split())[:max_chars]
     termset = set(terms)
-    scored = [(len(termset & set(tokens(s))), -i, s) for i, s in enumerate(sentences) if len(s) >= 25]
-    scored = [x for x in scored if x[0] > 0] or [(0, -i, s) for i, s in enumerate(sentences[:2])]
-    top = sorted(scored, key=lambda x: (x[0], x[1]), reverse=True)[:max_sentences]
-    ordered = [s for _, _, s in sorted(top, key=lambda x: -x[1])]
-    out = " ".join(" ".join(s.split()) for s in ordered)
-    return out if len(out) <= max_chars else out[: max_chars - 3].rstrip() + "..."
+    scored = [(len(termset & set(tokens(s))), i, s) for i, s in enumerate(sentences) if len(s) >= 25]
+    scored = [x for x in scored if x[0] > 0] or [(0, i, s) for i, s in enumerate(sentences[:2])]
+    chosen: list[tuple[int, str]] = []
+    used = 0
+    for _, i, s in sorted(scored, key=lambda x: (-x[0], x[1])):
+        if len(chosen) >= max_sentences:
+            break
+        extra = len(s) + (1 if chosen else 0)
+        if used + extra <= max_chars:
+            chosen.append((i, s))
+            used += extra
+        elif not chosen:
+            return _focus_window(s, terms, max_chars)
+    if not chosen:
+        return _focus_window(sentences[0], terms, max_chars)
+    return " ".join(s for _, s in sorted(chosen))
 
 
 # D9-05: "reference [4]" is looked up by number; digits are never search terms.

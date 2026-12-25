@@ -1,0 +1,18 @@
+id,n_terms,terms,top1_score,cov_top1,cov_best5,cov_per_rank,sufficient,papers
+D1,4,default adam hyper parameter,0.553,0.75,0.75,0.75 0.75 0.25 0.5 0.5,True,01
+D2,5,shar token bert mask replac,0.666,0.8,0.8,0.8 0.6 0.8 0.2 0.6,True,03
+D3,8,resnet defin degradation problem evidenc residual learn address,0.64,0.38,0.62,0.38 0.62 0.38 0.38 0.25,True,05
+D4,7,jointly train pneumonia look better internally externally,0.647,0.43,0.43,0.43 0.29 0.29 0.43 0.14,True,10
+D5,4,cardiovascular cohort select split,0.581,0.25,0.5,0.25 0.25 0.25 0.5 0.25,True,09
+D6,6,task instanc repository swe bench contain,0.757,0.83,1.0,0.83 0.67 0.67 1.0 0.5,True,08
+D7,5,algorithm auc cardiovascular risk baselin,0.661,1.0,1.0,1.0 0.6 0.2 0.8 0.4,True,09 10
+D8,1,answer,0.469,1.0,1.0,1.0 1.0 1.0 1.0 1.0,True,04
+D9,2,limitation pneumonia,0.618,0.5,0.5,0.5 0.5 0.5 0.5 0.5,True,10
+D10,2,limitation cardiovascular,0.575,0.5,0.5,0.5 0.5 0.5 0.5 0.5,True,09
+D11,3,retrieval rag paradigm,0.814,1.0,1.0,1.0 1.0 0.67 0.67 1.0,True,07
+D12,5,rag system order retriev passag,0.561,0.4,0.4,0.4 0.2 0.4 0.2 0.4,True,06 07
+D13,3,beat establish baselin,0.479,0.0,0.33,0.0 0.0 0.0 0.0 0.33,True,04 09 10
+U1,6,batch learn rate train transformer translation,0.654,0.67,0.67,0.67 0.33 0.17 0.33 0.5,True,03 04
+U2,5,total cost dollar train bert,0.513,0.4,0.4,0.4 0.4 0.4 0.4 0.2,True,01 03
+U3,5,population city cardiovascular took plac,0.52,0.2,0.4,0.2 0.2 0.2 0.2 0.4,False,09
+U4,6,programm languag lost middl experiment code,0.402,0.33,0.5,0.33 0.17 0.5 0.0 0.17,False,08

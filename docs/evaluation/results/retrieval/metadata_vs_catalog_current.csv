@@ -1,0 +1,11 @@
+paper,app_title,catalog_title,title_matches,app_year,catalog_year,year_matches,app_pages,catalog_pages,pages_match
+1,Adam: A Method for Stochastic Optimization,Adam: A Method for Stochastic Optimization,True,2015,2014,False,15,15,True
+2,Why do tree-based models still outperform deep learning on tabular data?,Why do tree-based models still outperform deep learning on tabular data?,True,2022,2022,True,33,33,True
+3,BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding,BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding,True,2018,2018,True,16,16,True
+4,Lost in the Middle: How Language Models Use Long Contexts,Lost in the Middle: How Language Models Use Long Contexts,True,2023,2023,True,18,18,True
+5,Deep Residual Learning for Image Recognition,Deep Residual Learning for Image Recognition,True,2015,2015,True,12,12,True
+6,Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks,Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks,True,2020,2020,True,19,19,True
+7,Retrieval-Augmented Generation for Large Language Models: A Survey,Retrieval-Augmented Generation for Large Language Models: A Survey,True,2023,2023,True,21,21,True
+8,SWE-BENCH: CAN LANGUAGE MODELS RESOLVE REAL-WORLD GITHUB ISSUES?,SWE-bench: Can Language Models Resolve Real-World GitHub Issues?,True,2024,2023,False,52,52,True
+9,Can machine-learning improve cardiovascular risk prediction using routine clinical data?,Can machine-learning improve cardiovascular risk prediction using routine clinical data?,True,2017,2017,True,14,14,True
+10,Variable generalization performance of a deep learning model to detect pneumonia in chest radiographs: A cross-sectional study,Variable generalization performance of a deep learning model to detect pneumonia in chest radiographs: A cross-sectional study,True,2018,2018,True,17,17,True

@@ -1,0 +1,33 @@
+case_id,category,question,gold_papers,gold_page,keyword,label_basis
+N01,answerable_single,Which infinity-norm variant of Adam is introduced in the optimizer paper?,1,1,AdaMax,"p.1 'we discuss AdaMax, a variant of Adam based on the infinity norm'"
+N02,answerable_single,How many datasets make up the benchmark comparing tree-based models with deep learning?,2,1,45,p.1 'standard set of 45 datasets'
+N03,answerable_single,To how many samples is the training set truncated in the medium-sized regime of the tabular benchmark?,2,3,"10,000","p.3 'truncate the training set to 10,000 samples'"
+N04,answerable_single,Over how many warmup steps does BERT increase its learning rate?,3,13,"10,000","p.13 'learning rate warmup over the first 10,000 steps'"
+N05,answerable_single,What fraction of the time does BERT replace a chosen token with the MASK token?,3,4,80%,p.4 '[MASK] token 80% of the time'
+N06,answerable_single,What weight decay is used when training the residual networks on ImageNet?,5,4,0.0001,p.4 'weight decay of 0.0001'
+N07,answerable_single,What mini-batch size do the residual networks use with SGD on ImageNet?,5,4,256,p.4 'mini-batch size of 256'
+N08,answerable_single,How many FLOPs does the 34-layer baseline network require?,5,3,3.6,p.3 '34-layer baseline has 3.6 billion FLOPs'
+N09,answerable_single,What relative improvement do the deep residual representations give on COCO object detection?,5,1,28%,p.1 '28% relative improvement on the COCO object detection dataset'
+N10,answerable_single,Which dense retriever supplies the latent documents in the RAG model?,6,2,DPR,"p.2 'Dense Passage Retriever, henceforth DPR'"
+N11,answerable_single,Into chunks of how many words is each Wikipedia article split for retrieval?,6,4,100-word,p.4 'disjoint 100-word chunks'
+N12,answerable_single,Which automated evaluation tools use LLMs to adjudicate RAG quality scores?,7,14,RAGAS,"p.14 'RAGAS, ARES, and TruLens employ LLMs'"
+N13,answerable_single,Across how many Python repositories were the SWE-bench problems collected?,8,1,12,p.1 'across 12 popular Python repositories'
+N14,answerable_single,From how many patients' routine clinical data was the cardiovascular cohort drawn?,9,1,"378,256","p.1 '378,256 patients'"
+N15,answerable_single,What threshold of cardiovascular risk is used for initiating statins?,9,1,7.5%,p.1 'predict 7.5% cardiovascular risk (threshold for initiating statins)'
+N16,answerable_single,How many chest radiographs were drawn from the three institutions?,10,1,"158,323","p.1 'A total of 158,323 chest radiographs'"
+N17,unanswerable,What accuracy did BERT reach on the CIFAR-100 image benchmark?,,,,identifier absent from all papers
+N18,unanswerable,What resolution rate does Llama-4 reach on the SWE-bench tasks?,,,,identifier absent from all papers
+N19,unanswerable,What top-1 error does ResNet-200 achieve on ImageNet?,,,,identifier absent
+N20,unanswerable,What electricity cost in dollars was reported for training the RAG model?,,,,cost not reported
+N21,unanswerable,Which Kubernetes cluster was used to run the tabular benchmark?,,,,term absent
+N22,unanswerable,What inference latency per radiograph did the pneumonia study measure?,,,,not reported
+N23,unanswerable,What annotator agreement score does the Adam paper report for its MNIST labels?,,,,not reported
+N24,unanswerable,What learning rate did the RAG survey use to fine-tune its retriever?,,,,survey reports no experiments of its own
+N25,unanswerable,How many patients in the cardiovascular cohort were recruited in Japan?,,,,UK cohort; not reported
+N26,unanswerable,What was the training time in hours of the 152-layer residual network?,,,,not reported
+N27,multi_paper,Compare the optimizers used to train BERT and the residual networks.,3 5,13 4,,both papers must be cited
+N28,multi_paper,How do the evaluation datasets of the SWE-bench paper and the tabular benchmark differ?,2 8,1 1,,both papers must be cited
+N29,multi_paper,Compare how the Lost in the Middle paper and the RAG paper use retrieved documents.,4 6,1 2,,both papers must be cited
+N30,multi_paper,Compare the AUC results of the cardiovascular study and the pneumonia study.,9 10,1 1,,both papers must be cited
+N31,multi_paper,What is the difference between the Adam optimizer paper and the BERT paper in their choice of beta values?,1 3,2 13,,both papers must be cited
+N32,multi_paper,Which papers in the library use Wikipedia as a data source?,3 6,,,at least BERT and RAG must be cited

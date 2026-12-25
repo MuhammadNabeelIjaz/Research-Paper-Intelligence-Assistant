@@ -1,0 +1,11 @@
+file,pages,empty_pages,total_chars,title,year,warnings
+01_Adam_Optimizer.pdf,15,0,41467,Adam: A Method for Stochastic Optimization,2015,Removed repeated page header/footer text: 'Published as a conference paper at ICLR 2015'.
+02_Trees_vs_Deep_Learning.pdf,33,0,70122,Why do tree-based models still outperform deep learning on t,2022,"Pages 22-24, 27, 29 contain large images. Any text inside images is not read."
+03_BERT.pdf,16,0,64039,BERT: Pre-training of Deep Bidirectional Transformers for La,2018,
+04_Lost_in_the_Middle.pdf,18,0,65337,Lost in the Middle: How Language Models Use Long Contexts,2023,
+05_Deep_Residual_Learning.pdf,12,0,59610,Deep Residual Learning for Image Recognition,2015,
+06_Retrieval_Augmented_Generation.pdf,19,0,69177,Retrieval-Augmented Generation for Knowledge-Intensive NLP T,2020,
+07_RAG_Survey.pdf,21,0,109825,Retrieval-Augmented Generation for Large Language Models: A ,2023,"Pages 2-4, 7, 11, 16 contain large images. Any text inside images is not read."
+08_SWE_bench.pdf,52,0,149935,SWE-BENCH: CAN LANGUAGE MODELS RESOLVE REAL-WORLD GITHUB ISS,2024,Removed repeated page header/footer text: 'Published as a conference paper at ICLR 2024'.
+09_ML_Cardiovascular_Risk.pdf,14,0,43271,Can machine-learning improve cardiovascular risk prediction ,2017,Pages 1 contain invisible or white text. It may be hidden from readers but is used in search and answers. | Pages 6 contain large images. Any text inside images is not read. | Removed repeated page he
+10_Pneumonia_Generalization.pdf,17,0,58992,Variable generalization performance of a deep learning model,2018,"Pages 1 contain invisible or white text. It may be hidden from readers but is used in search and answers. | Pages 9, 12 contain large images. Any text inside images is not read. | Removed repeated pag"

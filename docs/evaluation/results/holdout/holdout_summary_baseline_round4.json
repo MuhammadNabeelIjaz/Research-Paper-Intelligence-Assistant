@@ -1,0 +1,10 @@
+{
+  "provider": "local",
+  "answerable_total": 8,
+  "answerable_sufficient": 7,
+  "answerable_gold_paper_cited": 6,
+  "answerable_keyword_present": 4,
+  "unanswerable_total": 8,
+  "unanswerable_refused": 4,
+  "note": "keyword presence and paper-level checks only; not human-verified correctness"
+}

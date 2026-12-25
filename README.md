@@ -1,30 +1,27 @@
 # Research Paper Intelligence Assistant (RPIA)
 
-RPIA is a local research assistant for a personal library of academic papers. Upload PDFs, search them in natural
-language, ask questions answered from retrieved passages with page citations, generate structured summaries and
-compare papers. It was built to the brief of *AI/ML Internship Project 3* (the brief is not included here).
+![Research Paper Intelligence Assistant: local question answering over your PDF library with page citations](docs/evidence/hero_banner.svg)
 
-> **Status: version 0.1.0.** The application works end to end and its offline tests pass. **Answer quality is weak**
-> in the only evaluated configuration (keyless extractive mode): 0 of 13 answerable questions were fully correct.
-> See [evaluation results](docs/TESTING_AND_EVALUATION.md#evaluation-round-1).
+RPIA is a local assistant for a personal library of academic papers. Upload PDFs, search them in natural language,
+ask questions answered from retrieved passages with page citations, generate structured summaries, and compare
+papers. It was built to the brief of *AI/ML Internship Project 3*. The brief itself is not in this repository.
 
-## Problem and objectives
-
-Finding a method, dataset or number across many papers means opening each PDF, and a general chat assistant does not
-show what a paper actually says. RPIA ties answers to the uploaded papers. Its objectives are to ingest a PDF library,
-search it, answer only from retrieved passages with citations, summarise and compare papers, run locally without a
-mandatory paid service, and report its weaknesses.
+> **Submission status: NOT READY TO SUBMIT** (round 5). The application runs end to end and its 414 offline tests
+> pass. Two core behaviours fail on the evidence: the answer gate does not refuse several unanswerable questions, and
+> cross-paper retrieval missed the gold paper in both fresh multi-paper cases. Answer correctness, summary accuracy and
+> comparison accuracy have not been measured against human-verified ground truth. See
+> [`docs/SUBMISSION_READINESS.md`](docs/SUBMISSION_READINESS.md) for every item and its evidence.
 
 ## Features
 
-- Upload up to 20 PDFs per request, with duplicate detection, retry, removal and quarantine of rejected files.
-- Title, author and year extraction, each recording where the value came from.
-- Semantic search over the whole library or selected papers, with an optional year filter.
+- Upload up to 20 PDFs per request, with duplicate detection, retry, removal and a quarantine for rejected files.
+- Title, author and year extraction, recording where each value came from.
+- Semantic search over the whole library or chosen papers, with an optional year filter.
 - Question answering with `[Paper Title, p. N]` citations and an explicit insufficient-evidence result.
-- Six-field structured summaries and six-dimension multi-paper comparisons.
+- Six-field structured summaries and six-dimension comparisons of two or more papers.
 - Configurable embeddings (`local`, `gemini`, `hash`) and language models (`gemini`, `groq`, `openrouter`,
-  `huggingface`, `extractive`). The default in `.env.example` needs no API key.
-- Optional API token, UI password, host allow-list and second-model claim check.
+  `huggingface`, `extractive`). The default in `.env.example` (`extractive`) needs no API key.
+- Optional API token, UI password, host allow-list and a second-model claim check.
 
 ## Architecture
 
@@ -76,16 +73,44 @@ The interface is at `http://localhost:8501` and the API reference at `http://127
 ## Testing
 
 ```bash
-pytest                   # offline suite
-pytest -m integration    # real embedding model; downloads it on first use
+pytest                   # offline suite: 426 passed, 2 expected xfails (round 6)
+pytest -m integration    # real local embedding model; downloads it on first use: 1 passed
 ```
+
+## Evaluation (round 6)
+
+Measured on the ten original research papers (217 pages). Charts are in `docs/evidence/visualizations/`.
+
+![Evaluation dashboard](docs/evidence/visualizations/00_Consolidated_Evaluation_Dashboard.png)
+
+| Feature | Tests | Correct | Incorrect | % | Method | Data / type |
+|---|---|---|---|---|---|---|
+| PDF text extraction | 217 pages | 217 yield text | 0 | 100 | non-empty text per page (not reading-order correctness) | ten papers |
+| Retrieval Hit@5 (local) | 22 queries | 22 | 0 | 100 | gold paper in top 5 | Round 6 frozen set |
+| Cross-paper | 6 | 6 (Round 5 code: 2) | 0 | 100 | all gold papers cited | Round 6 frozen set |
+| RAG answers, single-paper | 16 | 12 (Round 5 code: 12) | 4 | 75 | keyword present and gold paper cited; **answer correctness NOT MEASURED** | Round 6 frozen set |
+| Unanswerable refusal | 10 | 8 (Round 5 code: 6) | 2 | 80 | refusal flag | Round 6 frozen set |
+| Citation excerpts, QA | 91 | 90 | 1 | 98.9 | verbatim on cited page; **factual support NOT MEASURED** | Round 6 frozen set |
+| Citation excerpts, summary and comparison | 91 | 91 | 0 | 100 | verbatim on cited page | ten papers |
+| Summary fields filled | 60 | 57 | 3 | 95 | structure only; **factual accuracy NOT MEASURED** | ten papers |
+| Comparison cells filled | 36 | 34 | 2 | 94.4 | structure only; **comparison accuracy NOT MEASURED** | 3 comparisons |
+| API | 10 uploads plus live /health, /search, /qa, summary and compare calls | all succeeded | 0 | n/a | smoke run and offline suite | development |
+| Streamlit | 8 screenshot workflows | 8 rendered | 0 logged errors | n/a | Playwright capture | development |
+
+The 32-case set is author-written, not blind and not human-verified. Automatic checks are not correctness measures.
+Details and failures: [`docs/TESTING_AND_EVALUATION.md`](docs/TESTING_AND_EVALUATION.md) and
+[`docs/SUBMISSION_READINESS.md`](docs/SUBMISSION_READINESS.md).
 
 ## Project structure
 
 ```text
 src/research_assistant/   core, database, documents, chunking, search, rag, api, ui
 tests/                    test modules and fixtures
-docs/                     four documents, evaluation graphs and CSVs, screenshots, paper catalogue
+scripts/                  evaluation runners, chart and verification scripts
+docs/                     documentation, evaluation datasets and results, evidence
+docs/evaluation/          datasets/ (frozen inputs), results/ (measured outputs), reports/ (protocols)
+docs/evidence/            screenshots/ and visualizations/ (current)
+archive/                  superseded material, not tracked in Git (kept on disk and in the release ZIP)
 .env.example  pyproject.toml  requirements.txt
 ```
 
@@ -93,12 +118,20 @@ docs/                     four documents, evaluation graphs and CSVs, screenshot
 
 | Document | Contents |
 |---|---|
+| [Submission readiness](docs/SUBMISSION_READINESS.md) | Status of each item, recommendation, what would change it |
 | [Architecture](docs/ARCHITECTURE.md) | Design, data flow, storage, API reference, security |
 | [User guide](docs/USER_GUIDE.md) | Interface, configuration, troubleshooting |
-| [Testing and evaluation](docs/TESTING_AND_EVALUATION.md) | Tests, metrics, dataset, limitations, roadmap |
-| [Project history](docs/PROJECT_HISTORY.md) | Git history and its caveats, brief coverage, conventions |
+| [Testing and evaluation](docs/TESTING_AND_EVALUATION.md) | Tests, evaluation rounds, datasets, limitations |
+| [Project history](docs/PROJECT_HISTORY.md) | Git history and its caveats, brief coverage |
+
+## Limitations
+
+- Extractive answers are passages copied from the papers, not synthesised answers.
+- The answer gate refuses too few unanswerable questions (see round 5 in the evaluation document).
+- Two side-by-side tables are merged in reading order, and one title is missing a space.
+- Results come from one machine and one local embedding model. No human-verified judgements exist.
 
 ## License
 
 [MIT](LICENSE). Research PDFs belong to their authors and publishers and are not covered by this licence; Git
-ignores them.
+ignores them (`*.pdf` in `.gitignore`).
