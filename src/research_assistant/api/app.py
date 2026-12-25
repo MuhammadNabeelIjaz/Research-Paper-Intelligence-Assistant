@@ -298,7 +298,8 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
     @app.post("/documents/{document_id}/retry", response_model=DocumentResponse)
     def retry_document(document_id: str, auto_index: bool = Query(default=True)) -> DocumentResponse:
         c: AppContainer = app.state.container
-        doc = c.doc_service.retry_processing(document_id)
+        with upload_lock:  # PyMuPDF is not thread safe
+            doc = c.doc_service.retry_processing(document_id)
         if auto_index:
             try:
                 c.search_service.index_document(doc.id, force=True)
@@ -310,7 +311,8 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
     def refresh_metadata(document_id: str) -> DocumentResponse:
         """Re-read title/authors/year from the stored PDF and sync the vector metadata (F3/F4)."""
         c: AppContainer = app.state.container
-        doc = c.doc_service.refresh_metadata(document_id)
+        with upload_lock:  # PyMuPDF is not thread safe
+            doc = c.doc_service.refresh_metadata(document_id)
         c.search_service.refresh_vector_metadata(document_id)
         return _to_doc_response(doc)
 

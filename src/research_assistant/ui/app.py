@@ -153,6 +153,10 @@ def main() -> None:
                 if doc["status"] == "failed" and st.button("Retry", key=f"retry_{doc['id']}"):
                     _api_request("POST", f"/documents/{doc['id']}/retry")
                     st.rerun()
+                broken = doc.get("index_state") in ("index_failed", "index_missing", "index_incomplete", "not_indexed")
+                if doc["status"] == "ready" and broken and st.button("Re-index", key=f"reindex_{doc['id']}"):
+                    _api_request("POST", f"/documents/{doc['id']}/index", params={"force": "true"})
+                    st.rerun()
             with col3:
                 if st.session_state.get("confirm_delete") != doc["id"]:
                     if st.button("Delete", key=f"del_{doc['id']}"):

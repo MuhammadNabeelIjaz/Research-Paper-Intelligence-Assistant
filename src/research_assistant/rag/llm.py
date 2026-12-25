@@ -112,21 +112,23 @@ class HuggingFaceLLMProvider:
     def __init__(
         self,
         api_key: str,
-        model: str = "mistralai/Mistral-7B-Instruct-v0.3",
+        model: str = "openai/gpt-oss-20b",
         timeout_seconds: float = 45.0,
+        base_url: str = "https://router.huggingface.co/v1",
     ) -> None:
         if not api_key:
             raise LLMProviderError("LLM_API_KEY is required for Hugging Face.")
         self._api_key = api_key
         self._model = model
         self._timeout = timeout_seconds
+        self._base_url = base_url.rstrip("/")
 
     @property
     def name(self) -> str:
         return f"huggingface:{self._model}"
 
     def generate(self, system_prompt: str, user_prompt: str) -> str:
-        url = f"https://api-inference.huggingface.co/models/{self._model}/v1/chat/completions"
+        url = f"{self._base_url}/chat/completions"
         headers = {"Authorization": f"Bearer {self._api_key}"}
         payload = {
             "model": self._model,
@@ -177,20 +179,21 @@ def create_llm_provider(
     if normalized == "groq":
         return OpenAICompatibleLLMProvider(
             api_key=api_key or "",
-            model=model or "llama-3.1-8b-instant",
+            model=model or "openai/gpt-oss-20b",
             base_url=base_url or "https://api.groq.com/openai/v1",
             provider_label="groq",
         )
     if normalized == "openrouter":
         return OpenAICompatibleLLMProvider(
             api_key=api_key or "",
-            model=model or "meta-llama/llama-3.1-8b-instruct:free",
+            model=model or "openrouter/free",
             base_url=base_url or "https://openrouter.ai/api/v1",
             provider_label="openrouter",
         )
     if normalized == "huggingface":
         return HuggingFaceLLMProvider(
             api_key=api_key or "",
-            model=model or "mistralai/Mistral-7B-Instruct-v0.3",
+            model=model or "openai/gpt-oss-20b",
+            base_url=base_url or "https://router.huggingface.co/v1",
         )
     raise LLMProviderError(f"Unsupported LLM provider: '{provider}'.")
